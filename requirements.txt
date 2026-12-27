@@ -1,0 +1,7 @@
+pywebview
+mutagen
+yt-dlp
+pillow
+numpy
+certifi
+pyinstaller
