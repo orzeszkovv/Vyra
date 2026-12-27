@@ -1,5 +1,6 @@
 # Vyra — Szklany odtwarzacz muzyki na Windows
 
+[![Strona Vyry](https://img.shields.io/badge/Strona_WWW-Vyra_Online-38bdf8?style=for-the-badge)](https://vyra-twoj-dzwiek-szklanym-wydaniu-oficjalna-e3hj2q9y7u.openbot.site)
 [![GitHub Stars](https://img.shields.io/github/stars/orzeszkovv/Vyra?style=for-the-badge&logo=github&color=6ee7b7&label=Gwiazdki)](https://github.com/orzeszkovv/Vyra/stargazers)
 [![Latest Release](https://img.shields.io/github/v/release/orzeszkovv/Vyra?style=for-the-badge&color=818cf8&label=Wersja)](https://github.com/orzeszkovv/Vyra/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/orzeszkovv/Vyra/total?style=for-the-badge&color=fbbf24&label=Pobrania)](https://github.com/orzeszkovv/Vyra/releases/latest)
@@ -9,12 +10,13 @@
 
 ---
 
-## Pobierz Vyra.exe (Windows 10 / 11)
+## Strona internetowa i pobieranie (Windows 10 / 11)
 
-Nie musisz instalować Pythona ani żadnych dodatków — pobierz gotowy plik i uruchom:
+Nie musisz instalować Pythona ani żadnych dodatków — zobacz stronę Vyry albo od razu pobierz gotowy plik i uruchom:
 
-- **[Pobierz Vyra.exe (najnowsza wersja)](https://github.com/orzeszkovv/Vyra/releases/latest/download/Vyra.exe)**
-- **[Wszystkie wydania (Releases)](https://github.com/orzeszkovv/Vyra/releases)**
+- **[🌐 Oficjalna strona Vyry (podgląd, funkcje i zrzuty ekranu)](https://vyra-twoj-dzwiek-szklanym-wydaniu-oficjalna-e3hj2q9y7u.openbot.site)**
+- **[⬇️ Pobierz Vyra.exe (najnowsza wersja)](https://github.com/orzeszkovv/Vyra/releases/latest/download/Vyra.exe)**
+- **[📦 Wszystkie wydania (Releases)](https://github.com/orzeszkovv/Vyra/releases)**
 
 ---
 
