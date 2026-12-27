@@ -2,7 +2,12 @@ from pathlib import Path
 import wave
 import numpy as np
 from PIL import Image,ImageDraw,ImageFilter
-out=Path(__file__).parent/'assets'
+root=Path(__file__).parent
+ui_dir=root/'ui'
+parts=sorted(ui_dir.glob('app_part*.js'))
+if parts and not (ui_dir/'app.js').exists():
+ (ui_dir/'app.js').write_text(''.join(p.read_text(encoding='utf-8') for p in parts),encoding='utf-8')
+out=root/'assets'
 (out/'demo').mkdir(parents=True,exist_ok=True)
 s=1024
 im=Image.new('RGBA',(s,s))
