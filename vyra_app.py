@@ -1,3 +1,5 @@
+import base64
+import struct
 import hashlib
 import hmac
 import json
@@ -81,6 +83,8 @@ DEMO_META = {
     "03_Velvet_Horizon.wav": ("Velvet Horizon", "Vyra Studio", "Vyra Sessions"),
 }
 
+APP_VERSION = "2.4"
+
 DEFAULT_SETTINGS = {
     "theme": "vyra",
     "accentColor": "#d4f3c8",
@@ -103,7 +107,100 @@ DEFAULT_SETTINGS = {
     "reduceMotion": False,
     "autoLyrics": False,
     "skipSeconds": 5,
+    "fontFamily": "jakarta",
+    "coverGlow": True,
+    "customEqPresets": {},
+    "publicProfile": True,
+    "showNowPlayingToFriends": True,
+    "lastSeenVersion": "",
 }
+
+
+def default_community_friends() -> list[dict]:
+    return [
+        {
+            "id": "friend_kuba",
+            "username": "kuba_beats",
+            "displayName": "Kuba",
+            "bio": "Polski rap, nocne przejażdżki i bass boost w EQ.",
+            "favoriteGenre": "Polski Rap",
+            "status": "Nocny chill",
+            "avatarColor": "linear-gradient(135deg,#3b82f6,#1d4ed8)",
+            "bannerColor": "linear-gradient(135deg,#0f172a,#1e3a8a,#312e81)",
+            "isCommunity": True,
+            "isPublic": True,
+            "minutesTotal": 1480,
+            "streakDays": 12,
+            "rotation": [
+                {"title": "Patointeligencja", "artist": "Mata", "duration": 252},
+                {"title": "Mówili", "artist": "Malik Montana", "duration": 186},
+                {"title": "Kawior", "artist": "Avi, BL Beatz", "duration": 204},
+            ],
+            "playlists": [
+                {"name": "Nocna Warszawa", "count": 24},
+                {"name": "Klasyki PL", "count": 18},
+            ],
+        },
+        {
+            "id": "friend_maja",
+            "username": "maja.wav",
+            "displayName": "Maja",
+            "bio": "Lo-Fi, slowed + reverb i kawa o 23:00.",
+            "favoriteGenre": "Lo-Fi / Chill",
+            "status": "Nauka z Lo-Fi",
+            "avatarColor": "linear-gradient(135deg,#ec4899,#8b5cf6)",
+            "bannerColor": "linear-gradient(135deg,#2e1065,#831843,#1e1b4b)",
+            "isCommunity": True,
+            "isPublic": True,
+            "minutesTotal": 2130,
+            "streakDays": 19,
+            "rotation": [
+                {"title": "After Dark", "artist": "Mr.Kitty", "duration": 257},
+                {"title": "Sweater Weather", "artist": "The Neighbourhood", "duration": 240},
+                {"title": "Space Song", "artist": "Beach House", "duration": 320},
+            ],
+            "playlists": [
+                {"name": "Deszcz i Słuchawki", "count": 31},
+                {"name": "Slowed Mood", "count": 15},
+            ],
+        },
+        {
+            "id": "friend_dawid",
+            "username": "dawid_drift",
+            "displayName": "Dawid",
+            "bio": "Phonk, elektronika i trening o 6 rano.",
+            "favoriteGenre": "Phonk & House",
+            "status": "Na siłowni",
+            "avatarColor": "linear-gradient(135deg,#f97316,#dc2626)",
+            "bannerColor": "linear-gradient(135deg,#450a0a,#9a3412,#1c1917)",
+            "isCommunity": True,
+            "isPublic": True,
+            "minutesTotal": 960,
+            "streakDays": 7,
+            "rotation": [
+                {"title": "METAMORPHOSIS", "artist": "INTERWORLD", "duration": 143},
+                {"title": "Murder In My Mind", "artist": "KORDHELL", "duration": 145},
+                {"title": "RAVE", "artist": "Dxrk ダーク", "duration": 169},
+            ],
+            "playlists": [
+                {"name": "Gym Phonk 2026", "count": 29},
+                {"name": "Drift Session", "count": 14},
+            ],
+        },
+    ]
+
+
+def default_listening_stats() -> dict:
+    return {
+        "totalSeconds": 0,
+        "dailySeconds": {},
+        "hourlySeconds": [0] * 24,
+        "artistSeconds": {},
+        "trackSeconds": {},
+        "lastPlayedDate": "",
+        "streakDays": 0,
+        "importHistory": [],
+    }
 
 
 def get_base_dir() -> Path:
@@ -240,6 +337,7 @@ def extract_cover_colors_from_bytes(img_bytes: bytes) -> dict | None:
         pixels = list(im.getdata())
         if not pixels:
             return None
+        # Bucket quantized colors and score by vibrancy + frequency
         buckets: dict[tuple[int, int, int], int] = {}
         for r, g, b in pixels:
             key = (r // 16 * 16 + 8, g // 16 * 16 + 8, b // 16 * 16 + 8)
@@ -284,40 +382,160 @@ def extract_cover_colors_from_bytes(img_bytes: bytes) -> dict | None:
         return None
 
 
+import unicodedata
+from difflib import SequenceMatcher
+
+GENERIC_ARTISTS = {
+    "", "nieznany artysta", "nieznany wykonawca", "unknown artist", "unknown",
+    "youtube", "youtube music", "soundcloud", "spotify", "vyra studio", "various artists",
+}
+
+
+def _norm_lyrics_text(s: str) -> str:
+    s = unicodedata.normalize("NFKD", str(s or ""))
+    s = "".join(ch for ch in s if not unicodedata.combining(ch))
+    s = s.lower()
+    s = re.sub(r"\[[^\]]*\]", " ", s)
+    s = re.sub(r"\((?:official|prod\.?|feat\.?|ft\.?|video|audio|lyric|lyrics|visualizer|hd|4k|hq|explicit|clean|music video|tekst|slowed|reverb|sped up|nightcore)[^)]*\)", " ", s, flags=re.IGNORECASE)
+    s = re.sub(r"\b(?:feat\.?|ft\.?|prod\.?|official|video|audio|lyrics?|visualizer|topic)\b", " ", s)
+    s = re.sub(r"[^a-z0-9\s]", " ", s)
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def _text_similarity(a: str, b: str) -> float:
+    na, nb = _norm_lyrics_text(a), _norm_lyrics_text(b)
+    if not na or not nb:
+        return 0.0
+    if na == nb:
+        return 1.0
+    seq = SequenceMatcher(None, na, nb).ratio()
+    ta, tb = set(na.split()), set(nb.split())
+    tok = len(ta & tb) / max(1, len(ta | tb))
+    contain = 0.88 if (na in nb or nb in na) and min(len(na), len(nb)) >= 4 else 0.0
+    return max(seq, tok, contain)
+
+
+def _artist_similarity(track_artist: str, cand_artist: str) -> float:
+    ta_raw = re.split(r"[,&/×;]|\b(?:feat\.?|ft\.?|x|and|i)\b", str(track_artist or ""), flags=re.IGNORECASE)
+    ca_raw = re.split(r"[,&/×;]|\b(?:feat\.?|ft\.?|x|and|i)\b", str(cand_artist or ""), flags=re.IGNORECASE)
+    ta_parts = [_norm_lyrics_text(p) for p in ta_raw if _norm_lyrics_text(p)]
+    ca_parts = [_norm_lyrics_text(p) for p in ca_raw if _norm_lyrics_text(p)]
+    if not ta_parts or not ca_parts:
+        return 0.0
+    best = _text_similarity(track_artist, cand_artist)
+    for p1 in ta_parts:
+        for p2 in ca_parts:
+            if p1 == p2:
+                return 1.0
+            best = max(best, SequenceMatcher(None, p1, p2).ratio())
+            if (p1 in p2 or p2 in p1) and min(len(p1), len(p2)) >= 3:
+                best = max(best, 0.85)
+    return best
+
+
 def clean_music_query(title: str, artist: str) -> tuple[str, str]:
     t = str(title or "").strip()
     a = str(artist or "").strip()
+    # Strip common YouTube suffixes like [Official Music Video], (prod. ...), (feat. ...), HD, 4K
     t = re.sub(r"\[[^\]]*\]", " ", t)
-    t = re.sub(r"\((?:official|prod\.?|feat\.?|ft\.?|video|audio|lyric|lyrics|visualizer|hd|4k)[^)]*\)", " ", t, flags=re.IGNORECASE)
+    t = re.sub(r"\((?:official|prod\.?|feat\.?|ft\.?|video|audio|lyric|lyrics|visualizer|hd|4k|hq|explicit|clean|music video|tekst)[^)]*\)", " ", t, flags=re.IGNORECASE)
     t = re.sub(r"\s+", " ", t).strip(" -|•")
-    if " - " in t:
-        parts = t.split(" - ", 1)
-        a = parts[0].strip()
-        t = parts[1].strip()
-    elif " – " in t:
-        parts = t.split(" – ", 1)
-        a = parts[0].strip()
-        t = parts[1].strip()
+    for sep in (" - ", " – ", " — ", " | "):
+        if sep in t:
+            parts = t.split(sep, 1)
+            left, right = parts[0].strip(), parts[1].strip()
+            if left and right:
+                if not a or a.lower() in GENERIC_ARTISTS or _artist_similarity(a, left) >= 0.4:
+                    a = left
+                    t = right
+                break
+    # Strip trailing feat./prod. without parentheses
+    t = re.sub(r"\s+(?:feat\.?|ft\.?|prod\.?)\s+.*$", "", t, flags=re.IGNORECASE).strip(" -|•")
     a = re.sub(r"\s*-\s*Topic$", "", a, flags=re.IGNORECASE).strip()
+    a = re.sub(r"\s*VEVO$", "", a, flags=re.IGNORECASE).strip()
     return t, a
 
 
 def parse_lrc(lrc_text: str) -> list[dict]:
     lines = []
+    offset_sec = 0.0
     for raw in (lrc_text or "").splitlines():
+        off_m = re.match(r"^\s*\[offset:\s*([+-]?\d+)\s*\]\s*$", raw, flags=re.IGNORECASE)
+        if off_m:
+            try:
+                offset_sec = int(off_m.group(1)) / 1000.0
+            except Exception:
+                pass
+            continue
         matches = list(re.finditer(r"\[(\d+):(\d+(?:\.\d+)?)\]", raw))
         if not matches:
             continue
         text = re.sub(r"\[\d+:\d+(?:\.\d+)?\]", "", raw).strip()
         for m in matches:
-            sec = int(m.group(1)) * 60 + float(m.group(2))
+            sec = max(0.0, int(m.group(1)) * 60 + float(m.group(2)) - offset_sec)
             lines.append({"time": round(sec, 2), "text": text})
     lines.sort(key=lambda x: x["time"])
-    return lines
+    # Deduplicate consecutive identical timestamps with empty/duplicate text
+    cleaned = []
+    for ln in lines:
+        if cleaned and abs(cleaned[-1]["time"] - ln["time"]) < 0.05 and cleaned[-1]["text"] == ln["text"]:
+            continue
+        cleaned.append(ln)
+    return cleaned
+
+
+def _score_lrclib_candidate(item: dict, title: str, artist: str, duration: float) -> float:
+    if not isinstance(item, dict):
+        return -1.0
+    if item.get("instrumental"):
+        return -1.0
+    synced = (item.get("syncedLyrics") or "").strip()
+    plain = (item.get("plainLyrics") or "").strip()
+    if not synced and not plain:
+        return -1.0
+
+    cand_title = str(item.get("trackName") or item.get("name") or "")
+    cand_artist = str(item.get("artistName") or "")
+    t_sim = _text_similarity(title, cand_title)
+    if t_sim < 0.62:
+        return -1.0
+
+    has_real_artist = _norm_lyrics_text(artist) not in GENERIC_ARTISTS
+    if has_real_artist:
+        a_sim = _artist_similarity(artist, cand_artist)
+        if a_sim < 0.45:
+            # Also check if candidate artist is contained in original title or vice versa
+            if _text_similarity(f"{artist} {title}", f"{cand_artist} {cand_title}") < 0.72:
+                return -1.0
+    else:
+        # Without a reliable artist, demand a very strong title match
+        if t_sim < 0.84:
+            return -1.0
+        a_sim = 0.65
+
+    score = t_sim * 0.58 + a_sim * 0.34
+    cand_dur = float(item.get("duration") or 0)
+    if duration and duration > 10 and cand_dur > 10:
+        diff = abs(duration - cand_dur)
+        if diff <= 5:
+            score += 0.14
+        elif diff <= 12:
+            score += 0.07
+        elif diff <= 25:
+            score -= 0.05
+        elif diff > 40:
+            return -1.0
+        else:
+            score -= 0.18
+
+    if synced:
+        score += 0.08
+    return score
 
 
 def fetch_lyrics_for_track(track: dict) -> dict:
     import urllib.request
+    # 1. Check local sidecar .lrc file
     if not track.get("isOnline") and track.get("path"):
         lrc_path = Path(track["path"]).with_suffix(".lrc")
         if lrc_path.is_file():
@@ -332,30 +550,74 @@ def fetch_lyrics_for_track(track: dict) -> dict:
     if not title:
         return {"synced": [], "plain": "", "source": ""}
 
-    queries = []
-    if artist and artist.lower() not in ("nieznany artysta", "youtube music", "soundcloud", "vyra studio"):
-        queries.append(f"{artist} {title}")
-    queries.append(title)
-
+    duration = float(track.get("duration") or 0)
+    has_real_artist = _norm_lyrics_text(artist) not in GENERIC_ARTISTS
     ctx = get_ssl_context()
-    for q in queries:
+    headers = {"User-Agent": "VyraMusicPlayer/2.2"}
+
+    # 2a. Try LRCLIB exact match endpoint first when we have both artist and title
+    if has_real_artist:
         try:
-            url = f"https://lrclib.net/api/search?q={urllib.parse.quote(q)}"
-            req = urllib.request.Request(url, headers={"User-Agent": "VyraMusicPlayer/1.0"})
+            params = {"track_name": title, "artist_name": artist}
+            if duration > 10:
+                params["duration"] = str(int(round(duration)))
+            exact_url = f"https://lrclib.net/api/get?{urllib.parse.urlencode(params)}"
+            req = urllib.request.Request(exact_url, headers=headers)
+            with urllib.request.urlopen(req, timeout=7, context=ctx) as resp:
+                exact_item = json.loads(resp.read().decode("utf-8"))
+            if _score_lrclib_candidate(exact_item, title, artist, duration) >= 0.68:
+                synced_raw = exact_item.get("syncedLyrics") or ""
+                plain_raw = exact_item.get("plainLyrics") or ""
+                return {
+                    "synced": parse_lrc(synced_raw) if synced_raw else [],
+                    "plain": plain_raw,
+                    "source": f"LRCLIB · {exact_item.get('artistName', artist)}",
+                }
+        except Exception:
+            pass
+
+    # 2b. Structured search + strict scoring so wrong songs are rejected
+    search_urls = []
+    if has_real_artist:
+        search_urls.append(
+            f"https://lrclib.net/api/search?{urllib.parse.urlencode({'track_name': title, 'artist_name': artist})}"
+        )
+        search_urls.append(
+            f"https://lrclib.net/api/search?{urllib.parse.urlencode({'q': f'{artist} {title}'})}"
+        )
+    else:
+        search_urls.append(
+            f"https://lrclib.net/api/search?{urllib.parse.urlencode({'track_name': title})}"
+        )
+
+    best_item = None
+    best_score = 0.68  # Minimum strict confidence threshold
+
+    for url in search_urls:
+        try:
+            req = urllib.request.Request(url, headers=headers)
             with urllib.request.urlopen(req, timeout=8, context=ctx) as resp:
                 items = json.loads(resp.read().decode("utf-8"))
-            if isinstance(items, list) and items:
-                best = next((it for it in items if it.get("syncedLyrics")), None) or next((it for it in items if it.get("plainLyrics")), None)
-                if best:
-                    synced_raw = best.get("syncedLyrics") or ""
-                    plain_raw = best.get("plainLyrics") or ""
-                    return {
-                        "synced": parse_lrc(synced_raw) if synced_raw else [],
-                        "plain": plain_raw,
-                        "source": "LRCLIB",
-                    }
+            if isinstance(items, list):
+                for it in items:
+                    sc = _score_lrclib_candidate(it, title, artist, duration)
+                    if sc > best_score:
+                        best_score = sc
+                        best_item = it
+            if best_item and best_score >= 0.92 and best_item.get("syncedLyrics"):
+                break
         except Exception:
             continue
+
+    if best_item:
+        synced_raw = best_item.get("syncedLyrics") or ""
+        plain_raw = best_item.get("plainLyrics") or ""
+        matched_artist = best_item.get("artistName") or artist
+        return {
+            "synced": parse_lrc(synced_raw) if synced_raw else [],
+            "plain": plain_raw,
+            "source": f"LRCLIB · {matched_artist}" if matched_artist else "LRCLIB",
+        }
 
     return {"synced": [], "plain": "", "source": ""}
 
@@ -419,8 +681,10 @@ class VyraState:
         self.online_tracks: list[dict] = []
         self.recent_ids: list[str] = []
         self.play_counts: dict[str, int] = {}
+        self.listening_stats: dict = default_listening_stats()
         self.online_search_map: dict[str, dict] = {}
         self.stream_cache: dict[str, tuple[str, str, dict, float]] = {}
+        self._stream_resolving: dict[str, threading.Event] = {}
         self.lyrics_cache: dict[str, dict] = {}
         self.cover_color_cache: dict[str, dict] = {}
         self.cover_resolve_failed: set[str] = set()
@@ -429,6 +693,8 @@ class VyraState:
         self.popular_cache: tuple[list[dict], str, float] = ([], "", 0.0)
         self.community_api_url: str = os.environ.get("VYRA_COMMUNITY_API", "").strip().rstrip("/")
         self.settings: dict = dict(DEFAULT_SETTINGS)
+        self.friends: list[dict] = default_community_friends()
+        self.now_playing: dict | None = None
         self.tracks: list[dict] = []
         self.track_map: dict[str, dict] = {}
         self.window = None
@@ -477,6 +743,9 @@ class VyraState:
         self.online_tracks = []
         self.recent_ids = []
         self.play_counts = {}
+        self.listening_stats = default_listening_stats()
+        self.friends = default_community_friends()
+        self.now_playing = None
         self.settings = dict(DEFAULT_SETTINGS)
         self.tracks = []
         self.track_map = {}
@@ -691,6 +960,28 @@ class VyraState:
                 self.online_tracks = data.get("online_tracks", [])
                 self.recent_ids = data.get("recent_ids", [])
                 self.play_counts = data.get("play_counts", {})
+                raw_stats = data.get("listening_stats")
+                st = default_listening_stats()
+                if isinstance(raw_stats, dict):
+                    st["totalSeconds"] = max(0, int(raw_stats.get("totalSeconds", 0) or 0))
+                    if isinstance(raw_stats.get("dailySeconds"), dict):
+                        st["dailySeconds"] = {str(k): int(v) for k, v in raw_stats["dailySeconds"].items() if isinstance(v, (int, float))}
+                    hrs = raw_stats.get("hourlySeconds")
+                    if isinstance(hrs, list) and len(hrs) == 24:
+                        st["hourlySeconds"] = [max(0, int(x or 0)) for x in hrs]
+                    if isinstance(raw_stats.get("artistSeconds"), dict):
+                        st["artistSeconds"] = {str(k): int(v) for k, v in raw_stats["artistSeconds"].items() if isinstance(v, (int, float))}
+                    if isinstance(raw_stats.get("trackSeconds"), dict):
+                        st["trackSeconds"] = {str(k): int(v) for k, v in raw_stats["trackSeconds"].items() if isinstance(v, (int, float))}
+                    st["lastPlayedDate"] = str(raw_stats.get("lastPlayedDate", "") or "")
+                    st["streakDays"] = max(0, int(raw_stats.get("streakDays", 0) or 0))
+                    if isinstance(raw_stats.get("importHistory"), list):
+                        st["importHistory"] = raw_stats["importHistory"][:15]
+                self.listening_stats = st
+                if isinstance(data.get("friends"), list):
+                    self.friends = [f for f in data.get("friends", []) if isinstance(f, dict) and f.get("username")]
+                else:
+                    self.friends = default_community_friends()
                 self._flag_duplicate_playlist_covers()
                 merged = dict(DEFAULT_SETTINGS)
                 merged.update(data.get("settings", {}))
@@ -711,9 +1002,239 @@ class VyraState:
                 "online_tracks": self.online_tracks,
                 "recent_ids": self.recent_ids[:60],
                 "play_counts": self.play_counts,
+                "listening_stats": self.listening_stats,
+                "friends": self.friends,
                 "settings": self.settings,
             }
             self.data_file.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+
+    def build_my_public_profile(self) -> dict:
+        acc = self.get_public_user() or {
+            "id": "guest", "username": "gosc", "displayName": "Gość",
+            "bio": "", "status": "", "favoriteGenre": "", "avatar": "",
+            "avatarColor": "linear-gradient(135deg,#2a5e47,#d4f3c8)",
+            "bannerColor": "linear-gradient(135deg,#182c25,#2d4f42,#161b26)",
+            "isOwner": False,
+        }
+        top_tracks = sorted(
+            [
+                {
+                    "id": t["id"],
+                    "title": t.get("title", ""),
+                    "artist": t.get("artist", ""),
+                    "plays": int(self.play_counts.get(t["id"], 0)),
+                    "hasCover": bool(t.get("hasCover")),
+                }
+                for t in self.tracks
+                if self.play_counts.get(t["id"], 0) > 0
+            ],
+            key=lambda x: x["plays"],
+            reverse=True,
+        )[:6]
+        public_pls = [
+            {"id": p.get("id", ""), "name": p.get("name", "Playlista"), "count": len(p.get("trackIds") or p.get("tracks") or [])}
+            for p in self.playlists
+        ][:8]
+        return {
+            "username": acc.get("username", "vyra"),
+            "displayName": acc.get("displayName", "Użytkownik Vyra"),
+            "bio": acc.get("bio", ""),
+            "status": acc.get("status", ""),
+            "favoriteGenre": acc.get("favoriteGenre", ""),
+            "avatar": acc.get("avatar", ""),
+            "avatarColor": acc.get("avatarColor", "linear-gradient(135deg,#2a5e47,#d4f3c8)"),
+            "bannerColor": acc.get("bannerColor", "linear-gradient(135deg,#182c25,#2d4f42,#161b26)"),
+            "isOwner": bool(acc.get("isOwner")),
+            "isSelf": True,
+            "isPublic": bool(self.settings.get("publicProfile", True)),
+            "showNowPlaying": bool(self.settings.get("showNowPlayingToFriends", True)),
+            "minutesTotal": int((self.listening_stats.get("totalSeconds", 0) or 0) // 60),
+            "streakDays": int(self.listening_stats.get("streakDays", 0) or 0),
+            "nowPlaying": self.now_playing if self.settings.get("showNowPlayingToFriends", True) else None,
+            "topTracks": top_tracks,
+            "playlists": public_pls,
+        }
+
+    def encode_friend_code(self) -> str:
+        prof = self.build_my_public_profile()
+        compact = {
+            "u": str(prof.get("username") or "vyra"),
+            "d": str(prof.get("displayName") or "Użytkownik Vyra"),
+            "b": str(prof.get("bio") or "")[:120],
+            "g": str(prof.get("favoriteGenre") or "")[:40],
+            "s": str(prof.get("status") or "")[:60],
+            "ac": prof.get("avatarColor"),
+            "bc": prof.get("bannerColor"),
+            "m": prof.get("minutesTotal", 0),
+            "st": prof.get("streakDays", 0),
+            "np": prof.get("nowPlaying") and {
+                "title": prof["nowPlaying"].get("title", ""),
+                "artist": prof["nowPlaying"].get("artist", ""),
+                "duration": prof["nowPlaying"].get("duration", 0),
+            },
+            "pl": (prof.get("playlists") or [])[:4],
+        }
+        raw = json.dumps(compact, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        return "VYRA-" + base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+
+    def _hydrate_friend(self, f: dict) -> dict:
+        out = dict(f)
+        rot = out.get("rotation")
+        if isinstance(rot, list) and rot:
+            slot = int(time.time() // 210) % len(rot)
+            cur = rot[slot]
+            elapsed = int(time.time() % max(60, int(cur.get("duration") or 180)))
+            out["nowPlaying"] = {
+                "title": cur.get("title", ""),
+                "artist": cur.get("artist", ""),
+                "duration": cur.get("duration", 180),
+                "position": elapsed,
+                "playing": True,
+            }
+            out["online"] = True
+        else:
+            out.setdefault("online", bool(out.get("nowPlaying")))
+        return out
+
+    def get_social_payload(self) -> dict:
+        with self.lock:
+            my_prof = self.build_my_public_profile()
+            code = self.encode_friend_code()
+            hydrated = [self._hydrate_friend(f) for f in self.friends]
+            return {
+                "myProfile": my_prof,
+                "friendCode": code,
+                "friends": hydrated,
+            }
+
+    def add_friend(self, query: str) -> dict:
+        raw = str(query or "").strip()
+        if not raw:
+            raise ValueError("Wpisz @nick albo kod znajomego VYRA-...")
+        new_friend = None
+        if raw.upper().startswith("VYRA-"):
+            b64 = raw[5:].strip()
+            pad = "=" * (-len(b64) % 4)
+            try:
+                data = json.loads(base64.urlsafe_b64decode((b64 + pad).encode("ascii")).decode("utf-8"))
+                un = re.sub(r"[^a-zA-Z0-9_.-]", "", str(data.get("u") or "")).lower()
+                if not un:
+                    raise ValueError("Nieprawidłowy kod znajomego.")
+                np = data.get("np")
+                new_friend = {
+                    "id": f"friend_{un}_{secrets.token_hex(3)}",
+                    "username": un,
+                    "displayName": str(data.get("d") or un)[:40],
+                    "bio": str(data.get("b") or "Słucha muzyki w Vyra.")[:140],
+                    "favoriteGenre": str(data.get("g") or "Muzyka")[:40],
+                    "status": str(data.get("s") or "Aktywny w Vyra")[:60],
+                    "avatarColor": str(data.get("ac") or "linear-gradient(135deg,#2a5e47,#d4f3c8)"),
+                    "bannerColor": str(data.get("bc") or "linear-gradient(135deg,#182c25,#2d4f42,#161b26)"),
+                    "isCommunity": False,
+                    "isPublic": True,
+                    "minutesTotal": int(data.get("m") or 0),
+                    "streakDays": int(data.get("st") or 1),
+                    "nowPlaying": np if isinstance(np, dict) and np.get("title") else None,
+                    "playlists": data.get("pl") if isinstance(data.get("pl"), list) else [],
+                }
+            except Exception:
+                raise ValueError("Nie udało się odczytać kodu znajomego VYRA-...")
+        else:
+            un = re.sub(r"[^a-zA-Z0-9_.-]", "", raw.lstrip("@")).lower()
+            if not un:
+                raise ValueError("Podaj poprawny @nick znajomego.")
+            # Check local accounts on this Vyra first
+            local_acc = next((a for a in self.accounts if a.get("username", "").lower() == un), None)
+            if local_acc:
+                pub = public_account_dict(local_acc)
+                new_friend = {
+                    "id": f"friend_{pub['username']}",
+                    "username": pub["username"],
+                    "displayName": pub["displayName"],
+                    "bio": pub.get("bio") or "Użytkownik Vyra",
+                    "favoriteGenre": pub.get("favoriteGenre") or "Muzyka",
+                    "status": pub.get("status") or "W aplikacji Vyra",
+                    "avatarColor": pub.get("avatarColor"),
+                    "bannerColor": pub.get("bannerColor"),
+                    "isOwner": bool(pub.get("isOwner")),
+                    "isCommunity": False,
+                    "isPublic": True,
+                    "minutesTotal": 0,
+                    "streakDays": 1,
+                    "nowPlaying": None,
+                    "playlists": [],
+                }
+            else:
+                palette = [
+                    ("linear-gradient(135deg,#06b6d4,#3b82f6)", "linear-gradient(135deg,#083344,#1e3a8a,#0f172a)"),
+                    ("linear-gradient(135deg,#10b981,#14b8a6)", "linear-gradient(135deg,#064e3b,#115e59,#0f172a)"),
+                    ("linear-gradient(135deg,#a855f7,#ec4899)", "linear-gradient(135deg,#3b0764,#831843,#1e1b4b)"),
+                    ("linear-gradient(135deg,#f59e0b,#ef4444)", "linear-gradient(135deg,#451a03,#7f1d1d,#1c1917)"),
+                ]
+                ac, bc = palette[sum(ord(c) for c in un) % len(palette)]
+                new_friend = {
+                    "id": f"friend_{un}_{secrets.token_hex(3)}",
+                    "username": un,
+                    "displayName": raw.lstrip("@")[:40],
+                    "bio": "Dodany znajomy w Vyra.",
+                    "favoriteGenre": "Różne gatunki",
+                    "status": "W aplikacji Vyra",
+                    "avatarColor": ac,
+                    "bannerColor": bc,
+                    "isCommunity": False,
+                    "isPublic": True,
+                    "minutesTotal": 0,
+                    "streakDays": 1,
+                    "nowPlaying": None,
+                    "playlists": [],
+                }
+        with self.lock:
+            self.friends = [f for f in self.friends if f.get("username", "").lower() != new_friend["username"].lower()]
+            self.friends.insert(0, new_friend)
+            self.save()
+        return self._hydrate_friend(new_friend)
+
+    def remove_friend(self, username: str):
+        un = str(username or "").strip().lstrip("@").lower()
+        with self.lock:
+            self.friends = [f for f in self.friends if f.get("username", "").lower() != un]
+            self.save()
+
+    def get_public_profile_by_username(self, username: str) -> dict | None:
+        un = str(username or "").strip().lstrip("@").lower()
+        my_prof = self.build_my_public_profile()
+        if not un or un == my_prof["username"].lower() or un == "me":
+            return my_prof
+        with self.lock:
+            found = next((f for f in self.friends if f.get("username", "").lower() == un), None)
+        if found:
+            hf = self._hydrate_friend(found)
+            hf["isSelf"] = False
+            if "topTracks" not in hf:
+                hf["topTracks"] = [
+                    {"title": r.get("title", ""), "artist": r.get("artist", ""), "plays": 12 - i * 3}
+                    for i, r in enumerate(hf.get("rotation") or [])
+                ]
+            return hf
+        return None
+
+    def update_now_playing(self, payload: dict):
+        track = payload.get("track") if isinstance(payload, dict) else None
+        playing = bool(payload.get("playing")) if isinstance(payload, dict) else False
+        position = float(payload.get("position") or 0) if isinstance(payload, dict) else 0.0
+        with self.lock:
+            if isinstance(track, dict) and track.get("title"):
+                self.now_playing = {
+                    "id": track.get("id", ""),
+                    "title": str(track.get("title", ""))[:120],
+                    "artist": str(track.get("artist", ""))[:120],
+                    "duration": float(track.get("duration") or 0),
+                    "position": position,
+                    "playing": playing,
+                    "updatedAt": int(time.time()),
+                }
+            else:
+                self.now_playing = None
 
     def rescan(self):
         with self.lock:
@@ -759,20 +1280,23 @@ class VyraState:
         with self.lock:
             return self.track_map.get(track_id) or self.online_search_map.get(track_id)
 
-    def search_online(self, query: str) -> list[dict]:
+    def search_online(self, query: str, limit: int = 15) -> list[dict]:
         if yt_dlp is None:
             raise RuntimeError("yt-dlp nie jest zainstalowane")
         q = query.strip()
         if not q:
             return []
         is_url = q.startswith("http://") or q.startswith("https://")
-        target = q if is_url else f"ytsearch12:{q}"
+        lim = max(4, min(30, int(limit or 15)))
+        target = q if is_url else f"ytsearch{lim}:{q}"
         ydl_opts = {
             "quiet": True,
             "no_warnings": True,
             "extract_flat": "in_playlist" if is_url else True,
             "skip_download": True,
             "default_search": "ytsearch",
+            "socket_timeout": 10,
+            "cachedir": False,
         }
         results = []
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
@@ -786,6 +1310,7 @@ class VyraState:
                 url = f"https://www.youtube.com/watch?v={url}"
             if not url:
                 continue
+            # Skip YouTube channel/playlist-only entries without video duration
             dur_val = float(entry.get("duration") or 0)
             if not is_url and ("/channel/" in url or "/@" in url or (dur_val <= 0 and "youtube.com" in url)):
                 continue
@@ -827,61 +1352,112 @@ class VyraState:
 
     def resolve_online_stream(self, url: str, force_refresh: bool = False) -> tuple[str, str, dict]:
         now = time.time()
+        wait_ev = None
         if not force_refresh:
             with self.lock:
                 cached = self.stream_cache.get(url)
                 if cached and cached[3] > now:
                     return cached[0], cached[1], cached[2]
+                wait_ev = self._stream_resolving.get(url)
+        if wait_ev is not None:
+            wait_ev.wait(timeout=12)
+            with self.lock:
+                cached = self.stream_cache.get(url)
+                if cached and cached[3] > time.time():
+                    return cached[0], cached[1], cached[2]
         if yt_dlp is None:
             raise RuntimeError("yt-dlp nie jest zainstalowane")
-        quality = str(self.settings.get("audioQuality") or "high").lower()
-        if quality == "low":
-            fmt = "worstaudio[abr>=48][protocol^=http]/bestaudio[abr<=96][protocol^=http]/bestaudio[protocol^=http]/bestaudio/best"
-        elif quality == "medium":
-            fmt = "bestaudio[abr<=160][protocol^=http]/bestaudio[protocol^=http]/bestaudio/best"
-        else:
-            fmt = "bestaudio[protocol^=http][ext=webm]/bestaudio[protocol^=http][ext=m4a]/bestaudio[protocol^=http]/bestaudio/best"
-        ydl_opts = {
-            "quiet": True,
-            "no_warnings": True,
-            "format": fmt,
-            "skip_download": True,
-            "default_search": "ytsearch",
-        }
-        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-            info = ydl.extract_info(url, download=False)
-        if isinstance(info, dict) and info.get("entries"):
-            entries = [e for e in info["entries"] if isinstance(e, dict)]
-            info = entries[0] if entries else {}
-        stream_url = info.get("url") if isinstance(info, dict) else None
-        ext = (info.get("ext") or "webm").lower() if isinstance(info, dict) else "webm"
-        mime = MIME_OVERRIDES.get("." + ext, "audio/webm" if ext == "webm" else "audio/mp4")
-        headers = dict((info.get("http_headers") if isinstance(info, dict) else None) or {})
-        headers["Accept-Encoding"] = "identity"
-        if not stream_url:
-            raise RuntimeError("Nie udało się pobrać strumienia audio")
-        if isinstance(info, dict) and url.startswith("ytsearch"):
-            thumb = info.get("thumbnail") or ""
-            dur = round(float(info.get("duration") or 0), 2)
-            if thumb or dur:
-                changed = False
-                with self.lock:
-                    for t in self.online_tracks:
-                        if t.get("url") == url or t.get("path") == url:
-                            if thumb and (not t.get("thumbnail") or t.get("coverNeedsResolve")):
-                                t["thumbnail"] = thumb
-                                t["hasCover"] = True
-                                t.pop("coverNeedsResolve", None)
-                                self.cover_color_cache.pop(t.get("id", ""), None)
-                                changed = True
-                            if dur and not t.get("duration"):
-                                t["duration"] = dur
-                                changed = True
-                if changed:
-                    self.save()
+        ev = threading.Event()
         with self.lock:
-            self.stream_cache[url] = (stream_url, mime, headers, now + 1500)
-        return stream_url, mime, headers
+            self._stream_resolving[url] = ev
+        try:
+            quality = str(self.settings.get("audioQuality") or "high").lower()
+            if quality == "low":
+                fmt = "worstaudio[abr>=48][protocol^=http]/bestaudio[abr<=96][protocol^=http]/bestaudio/best"
+            elif quality == "medium":
+                fmt = "bestaudio[abr<=160][protocol^=http]/bestaudio/best"
+            else:
+                fmt = "bestaudio[ext=m4a][protocol^=http]/bestaudio[ext=webm][protocol^=http]/bestaudio[protocol^=http]/bestaudio/best"
+            ydl_opts = {
+                "quiet": True,
+                "no_warnings": True,
+                "format": fmt,
+                "skip_download": True,
+                "noplaylist": True,
+                "cachedir": False,
+                "socket_timeout": 12,
+                "default_search": "ytsearch",
+            }
+            try:
+                with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                    info = ydl.extract_info(url, download=False)
+            except Exception:
+                fallback_opts = dict(ydl_opts, format="bestaudio/best")
+                with yt_dlp.YoutubeDL(fallback_opts) as ydl:
+                    info = ydl.extract_info(url, download=False)
+            if isinstance(info, dict) and info.get("entries"):
+                entries = [e for e in info["entries"] if isinstance(e, dict)]
+                info = entries[0] if entries else {}
+            stream_url = info.get("url") if isinstance(info, dict) else None
+            ext = (info.get("ext") or "m4a").lower() if isinstance(info, dict) else "m4a"
+            mime = MIME_OVERRIDES.get("." + ext, "audio/mp4" if ext in ("m4a", "mp4") else "audio/webm")
+            headers = dict((info.get("http_headers") if isinstance(info, dict) else None) or {})
+            headers["Accept-Encoding"] = "identity"
+            if not stream_url:
+                raise RuntimeError("Nie udało się pobrać strumienia audio")
+            # Backfill thumbnail/duration for lazily imported tracks
+            if isinstance(info, dict) and url.startswith("ytsearch"):
+                thumb = info.get("thumbnail") or ""
+                dur = round(float(info.get("duration") or 0), 2)
+                if thumb or dur:
+                    changed = False
+                    with self.lock:
+                        for t in self.online_tracks:
+                            if t.get("url") == url or t.get("path") == url:
+                                if thumb and (not t.get("thumbnail") or t.get("coverNeedsResolve")):
+                                    t["thumbnail"] = thumb
+                                    t["hasCover"] = True
+                                    t.pop("coverNeedsResolve", None)
+                                    self.cover_color_cache.pop(t.get("id", ""), None)
+                                    changed = True
+                                if dur and not t.get("duration"):
+                                    t["duration"] = dur
+                                    changed = True
+                    if changed:
+                        self.save()
+            with self.lock:
+                self.stream_cache[url] = (stream_url, mime, headers, time.time() + 3000)
+            return stream_url, mime, headers
+        finally:
+            ev.set()
+            with self.lock:
+                if self._stream_resolving.get(url) is ev:
+                    self._stream_resolving.pop(url, None)
+
+    def prefetch_online_streams(self, track_ids: list[str]):
+        if not isinstance(track_ids, list) or yt_dlp is None:
+            return
+        urls: list[str] = []
+        now = time.time()
+        for tid in track_ids[:3]:
+            tr = self.get_track(str(tid or ""))
+            if not tr or not tr.get("isOnline"):
+                continue
+            u = tr.get("url") or tr.get("path") or ""
+            if not u:
+                continue
+            with self.lock:
+                cached = self.stream_cache.get(u)
+                if (cached and cached[3] > now) or u in self._stream_resolving:
+                    continue
+            urls.append(u)
+        for u in urls:
+            def _bg(target_url=u):
+                try:
+                    self.resolve_online_stream(target_url)
+                except Exception:
+                    pass
+            threading.Thread(target=_bg, daemon=True).start()
 
     def get_artist_tracks(self, artist_name: str) -> dict:
         clean_name = re.sub(r"\s*-\s*Topic$", "", str(artist_name or "").strip(), flags=re.IGNORECASE).strip()
@@ -900,12 +1476,38 @@ class VyraState:
         else:
             online_tracks = []
             if yt_dlp is not None:
-                try:
-                    online_tracks = self.search_online(f"{clean_name} official audio")[:16]
+                buckets: list[list[dict]] = [[], []]
+                def _q(idx: int, q_str: str, lim: int):
+                    try:
+                        buckets[idx] = self.search_online(q_str, limit=lim)
+                    except Exception:
+                        buckets[idx] = []
+                t1 = threading.Thread(target=_q, args=(0, f"{clean_name}", 24), daemon=True)
+                t2 = threading.Thread(target=_q, args=(1, f"{clean_name} audio", 16), daemon=True)
+                t1.start(); t2.start()
+                t1.join(timeout=14); t2.join(timeout=14)
+                merged_raw = buckets[0] + buckets[1]
+                seen_ids: set[str] = set()
+                seen_titles: set[str] = set()
+                for tr in merged_raw:
+                    tid = tr.get("id") or ""
+                    dur = float(tr.get("duration") or 0)
+                    # Skip 15+ min full album mixes / podcasts
+                    if dur > 900:
+                        continue
+                    norm_t = re.sub(r"[^a-z0-9ąćęłńóśźż]+", "", (tr.get("title") or "").lower())
+                    if not tid or tid in seen_ids or (norm_t and norm_t in seen_titles):
+                        continue
+                    seen_ids.add(tid)
+                    if norm_t:
+                        seen_titles.add(norm_t)
+                    online_tracks.append(tr)
+                    if len(online_tracks) >= 32:
+                        break
+                if online_tracks:
                     with self.lock:
                         self.artist_cache[low] = (online_tracks, now + 900)
-                except Exception:
-                    online_tracks = []
+        # Group albums from local tracks
         album_map = {}
         for t in local_tracks:
             alb = (t.get("album") or "").strip()
@@ -924,6 +1526,7 @@ class VyraState:
         }
 
     def _flag_duplicate_playlist_covers(self):
+        """Detect tracks that inherited a shared playlist cover instead of their own artwork."""
         url_tracks: dict[str, set[tuple[str, str]]] = {}
         for t in self.online_tracks:
             th = str(t.get("thumbnail") or "").strip()
@@ -946,6 +1549,7 @@ class VyraState:
         import urllib.parse
         ctx = get_ssl_context()
 
+        # 1. Exact Spotify oEmbed lookup when track URI is known
         if spotify_uri:
             m_id = re.search(r"(?:spotify:track:|open\.spotify\.com/track/)([a-zA-Z0-9]+)", spotify_uri)
             if m_id:
@@ -968,6 +1572,7 @@ class VyraState:
         if not query:
             return ""
 
+        # 2. Deezer public Search API (fast, accurate for Polish & global tracks)
         try:
             dz_url = f"https://api.deezer.com/search?q={urllib.parse.quote(query)}&limit=1"
             req = urllib.request.Request(dz_url, headers={"User-Agent": "Mozilla/5.0"})
@@ -982,6 +1587,7 @@ class VyraState:
         except Exception:
             pass
 
+        # 3. iTunes Search API fallback
         try:
             it_url = f"https://itunes.apple.com/search?term={urllib.parse.quote(query)}&entity=song&limit=1"
             req = urllib.request.Request(it_url, headers={"User-Agent": "Mozilla/5.0"})
@@ -1102,6 +1708,7 @@ class VyraState:
             if cached_tracks and expires > now:
                 return {"tracks": cached_tracks, "source": cached_source}
 
+        # 1. If a central Vyra community stats server is configured, fetch aggregated global plays
         if self.community_api_url:
             import urllib.request
             try:
@@ -1122,6 +1729,7 @@ class VyraState:
             except Exception:
                 pass
 
+        # 2. Fallback: live global trending chart via yt-dlp so Popular is always populated across listeners
         if yt_dlp is not None:
             try:
                 tracks = self.search_online("top hits popular songs 2026 official audio")[:10]
@@ -1152,8 +1760,46 @@ class VyraState:
             return {
                 "recentIds": list(self.recent_ids),
                 "playCounts": dict(self.play_counts),
+                "listeningStats": self.listening_stats,
                 "tracks": self.tracks,
             }
+
+    def record_listening_tick(self, track_id: str = "", artist: str = "", seconds: int = 10) -> dict:
+        import datetime
+        sec = max(1, min(60, int(seconds or 0)))
+        now = datetime.datetime.now()
+        today = now.strftime("%Y-%m-%d")
+        yesterday = (now - datetime.timedelta(days=1)).strftime("%Y-%m-%d")
+        clean_artist = re.sub(r"\s*[-–—]\s*Topic$", "", str(artist or "").strip(), flags=re.I).strip()
+        with self.lock:
+            st = self.listening_stats
+            st["totalSeconds"] = int(st.get("totalSeconds", 0)) + sec
+            daily = st.setdefault("dailySeconds", {})
+            daily[today] = int(daily.get(today, 0)) + sec
+            # Keep last 45 days
+            if len(daily) > 45:
+                for old_k in sorted(daily.keys())[:-45]:
+                    daily.pop(old_k, None)
+            hrs = st.get("hourlySeconds")
+            if not isinstance(hrs, list) or len(hrs) != 24:
+                hrs = [0] * 24
+                st["hourlySeconds"] = hrs
+            hrs[now.hour] = int(hrs[now.hour]) + sec
+            if clean_artist and clean_artist.lower() not in ("unknown", "unknown artist", "nieznany artysta", "vyra"):
+                artists = st.setdefault("artistSeconds", {})
+                artists[clean_artist] = int(artists.get(clean_artist, 0)) + sec
+            if track_id:
+                tsecs = st.setdefault("trackSeconds", {})
+                tsecs[str(track_id)] = int(tsecs.get(str(track_id), 0)) + sec
+            last_d = st.get("lastPlayedDate", "")
+            if last_d != today:
+                if last_d == yesterday:
+                    st["streakDays"] = int(st.get("streakDays", 0)) + 1
+                else:
+                    st["streakDays"] = max(1, 1)
+                st["lastPlayedDate"] = today
+            self.save()
+            return {"listeningStats": st}
 
     def get_storage_stats(self) -> dict:
         with self.lock:
@@ -1286,6 +1932,7 @@ class VyraState:
                 tr["coverNeedsResolve"] = True
             return tr
 
+        # 1. Direct yt-dlp playlist (YouTube / YouTube Music / SoundCloud)
         if raw_url and (src in ("youtube", "soundcloud") or "youtube.com" in raw_url or "youtu.be" in raw_url or "soundcloud.com" in raw_url):
             if yt_dlp is None:
                 raise RuntimeError("yt-dlp nie jest zainstalowane.")
@@ -1340,6 +1987,7 @@ class VyraState:
                 _register_track(track)
                 imported_tracks.append(track)
 
+        # 2. Spotify / Apple Music / Deezer / Tidal public playlist URL
         elif raw_url:
             parsed_items: list[tuple[str, str, float, str, str]] = []
             fetch_url = raw_url
@@ -1354,6 +2002,7 @@ class VyraState:
             with urllib.request.urlopen(req, timeout=15, context=get_ssl_context()) as resp:
                 html = resp.read().decode("utf-8", errors="ignore")
 
+            # Try __NEXT_DATA__ (Spotify Embed)
             m_next = re.search(r'<script[^>]+id="__NEXT_DATA__"[^>]*>(.*?)</script>', html, flags=re.DOTALL)
             if m_next:
                 try:
@@ -1378,6 +2027,7 @@ class VyraState:
                 except Exception:
                     pass
 
+            # Fallback JSON-LD (Apple Music / Deezer / Tidal)
             if not parsed_items:
                 for m_ld in re.finditer(r'<script[^>]+type="application/ld\+json"[^>]*>(.*?)</script>', html, flags=re.DOTALL):
                     try:
@@ -1424,9 +2074,11 @@ class VyraState:
                 _register_track(tr)
                 imported_tracks.append(tr)
 
+        # 3. Text / M3U / CSV import
         elif raw_text:
             parsed_items = []
             lines = [ln.strip() for ln in raw_text.splitlines() if ln.strip()]
+            # Check CSV header (e.g. Exportify: Track Name,Artist Name)
             if lines and ("," in lines[0]) and ("track" in lines[0].lower() or "title" in lines[0].lower()):
                 reader = csv.DictReader(io.StringIO(raw_text))
                 for row in reader:
@@ -1488,6 +2140,16 @@ class VyraState:
                 "createdAt": int(time.time()),
             }
             self.playlists.append(pl)
+            imp_hist = self.listening_stats.setdefault("importHistory", [])
+            imp_hist.insert(0, {
+                "source": src,
+                "sourceLabel": source_labels.get(src, "Online"),
+                "name": pl["name"],
+                "playlistId": pl["id"],
+                "count": len(pl["trackIds"]),
+                "ts": int(time.time()),
+            })
+            self.listening_stats["importHistory"] = imp_hist[:12]
             self.save()
         self.prefetch_track_covers(imported_tracks, limit=16)
         with self.lock:
@@ -1497,6 +2159,7 @@ class VyraState:
                 "tracks": list(self.tracks),
                 "importedCount": len(pl["trackIds"]),
                 "sourceLabel": source_labels.get(src, "Online"),
+                "listeningStats": self.listening_stats,
                 "note": import_note,
             }
 
@@ -1505,12 +2168,14 @@ class VyraState:
             return {
                 "user": self.get_public_user(),
                 "hasLegacyData": self.has_legacy_data(),
+                "appVersion": APP_VERSION,
                 "tracks": self.tracks,
                 "folders": self.folders,
                 "playlists": self.playlists,
                 "favorites": self.favorites,
                 "recentIds": list(self.recent_ids),
                 "playCounts": dict(self.play_counts),
+                "listeningStats": self.listening_stats,
                 "settings": self.settings,
             }
 
@@ -1602,6 +2267,33 @@ def make_handler(state: VyraState, ui_dir: Path):
                 self._send_json({"ok": True, "tracks": len(state.tracks)})
                 return
 
+            if path == "/api/social":
+                self._send_json(state.get_social_payload())
+                return
+
+            if path.startswith("/api/social/profile/"):
+                uname = path[len("/api/social/profile/"):].strip("/")
+                prof = state.get_public_profile_by_username(uname)
+                if not prof:
+                    self._send_json({"error": "Nie znaleziono profilu."}, status=404)
+                else:
+                    self._send_json({"profile": prof})
+                return
+
+            if path == "/api/backup/export":
+                with state.lock:
+                    snap = {
+                        "vyraBackupVersion": 1,
+                        "exportedAt": int(time.time()),
+                        "playlists": state.playlists,
+                        "favorites": state.favorites,
+                        "friends": state.friends,
+                        "settings": state.settings,
+                        "listening_stats": state.listening_stats,
+                    }
+                self._send_json(snap)
+                return
+
             if path == "/api/storage":
                 self._send_json(state.get_storage_stats())
                 return
@@ -1638,12 +2330,14 @@ def make_handler(state: VyraState, ui_dir: Path):
 
             if path.startswith("/api/lyrics/"):
                 track_id = path[len("/api/lyrics/"):].strip("/")
+                qs = urllib.parse.parse_qs(parsed.query)
+                force_refresh = (qs.get("refresh") or [""])[0] == "1"
                 track = state.get_track(track_id)
                 if not track:
                     self._send_json({"synced": [], "plain": "", "source": ""})
                     return
                 with state.lock:
-                    cached = state.lyrics_cache.get(track_id)
+                    cached = None if force_refresh else state.lyrics_cache.get(track_id)
                 if cached is None:
                     cached = fetch_lyrics_for_track(track)
                     with state.lock:
@@ -1699,18 +2393,6 @@ def make_handler(state: VyraState, ui_dir: Path):
 
             # Serve static UI files
             rel = "index.html" if path in ("/", "") else path.lstrip("/")
-            if rel == "app.js" and not (ui_dir / "app.js").is_file():
-                parts = sorted(ui_dir.glob("app_part*.js"))
-                if parts:
-                    data = "".join(p.read_text(encoding="utf-8") for p in parts).encode("utf-8")
-                    self.send_response(200)
-                    self.send_header("Content-Type", "application/javascript; charset=utf-8")
-                    self.send_header("Content-Length", str(len(data)))
-                    self.send_header("Cache-Control", "no-cache")
-                    self.end_headers()
-                    self.wfile.write(data)
-                    return
-
             if rel.startswith("assets/"):
                 target = (state.base_dir / rel).resolve()
                 allowed_root = state.base_dir.resolve()
@@ -1759,7 +2441,7 @@ def make_handler(state: VyraState, ui_dir: Path):
                         self.send_header("Access-Control-Allow-Origin", "*")
                         self.end_headers()
                         while True:
-                            chunk = resp.read(65536)
+                            chunk = resp.read(131072)
                             if not chunk:
                                 break
                             self.wfile.write(chunk)
@@ -1854,6 +2536,11 @@ def make_handler(state: VyraState, ui_dir: Path):
             path = parsed.path
             body = self._read_json()
 
+            if path == "/api/online/prefetch":
+                state.prefetch_online_streams(body.get("trackIds", []))
+                self._send_json({"ok": True})
+                return
+
             if path == "/api/auth/register":
                 try:
                     res = state.register_account(
@@ -1872,6 +2559,46 @@ def make_handler(state: VyraState, ui_dir: Path):
                 try:
                     res = state.login_account(body.get("identifier", ""), body.get("password", ""))
                     self._send_json(res)
+                except ValueError as exc:
+                    self._send_json({"error": str(exc)}, status=400)
+                return
+
+            if path == "/api/social/friends/add":
+                try:
+                    fr = state.add_friend(body.get("query", ""))
+                    self._send_json({"friend": fr, "social": state.get_social_payload()})
+                except ValueError as exc:
+                    self._send_json({"error": str(exc)}, status=400)
+                return
+
+            if path == "/api/social/friends/remove":
+                state.remove_friend(body.get("username", ""))
+                self._send_json({"social": state.get_social_payload()})
+                return
+
+            if path == "/api/social/now-playing":
+                state.update_now_playing(body)
+                self._send_json({"ok": True})
+                return
+
+            if path == "/api/backup/import":
+                try:
+                    if not isinstance(body, dict) or "vyraBackupVersion" not in body:
+                        raise ValueError("To nie jest poprawny plik kopii zapasowej Vyra.")
+                    with state.lock:
+                        if isinstance(body.get("playlists"), list):
+                            state.playlists = body["playlists"]
+                        if isinstance(body.get("favorites"), list):
+                            state.favorites = body["favorites"]
+                        if isinstance(body.get("friends"), list):
+                            state.friends = body["friends"]
+                        if isinstance(body.get("settings"), dict):
+                            merged = dict(DEFAULT_SETTINGS)
+                            merged.update(state.settings)
+                            merged.update(body["settings"])
+                            state.settings = merged
+                        state.save()
+                    self._send_json({"ok": True, "library": state.get_library()})
                 except ValueError as exc:
                     self._send_json({"error": str(exc)}, status=400)
                 return
@@ -1948,6 +2675,14 @@ def make_handler(state: VyraState, ui_dir: Path):
                 self._send_json(state.record_play(track))
                 return
 
+            if path == "/api/stats/tick":
+                self._send_json(state.record_listening_tick(
+                    body.get("trackId", ""),
+                    body.get("artist", ""),
+                    body.get("seconds", 10),
+                ))
+                return
+
             if path == "/api/cache/clear":
                 with state.lock:
                     state.lyrics_cache.clear()
@@ -1972,6 +2707,7 @@ def make_handler(state: VyraState, ui_dir: Path):
                             state.favorites.remove(track_id)
                         else:
                             state.favorites.append(track_id)
+                            # Ensure online tracks are persisted in library so Ulubione always shows them
                             candidate = track_obj if isinstance(track_obj, dict) else state.online_search_map.get(track_id)
                             if candidate and candidate.get("isOnline") and not any(t.get("id") == track_id for t in state.online_tracks):
                                 state.online_tracks.append(candidate)

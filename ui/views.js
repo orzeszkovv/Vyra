@@ -1,5 +1,13 @@
 // Vyra views. Pure DOM (no innerHTML with data) => XSS-safe.
-const ui = { filter: '', sort: 'title', dir: 1, playlistId: null, album: null };
+// renderView(viewName, container, state, actions)
+// state: { tracks, folders, playlists, favorites, settings, currentTrackId, isPlaying,
+//          queue (ids or tracks), queueIndex }
+// actions (all optional, may be async): play(trackId, contextIds[]), playAll(ids[]), toggleFavorite(id),
+//   addToQueue(id), removeFromQueue(index), playQueueIndex(index), addToPlaylist(trackId, playlistId),
+//   createPlaylist(name), deletePlaylist(id), renamePlaylist(id, name), removeFromPlaylist(playlistId, trackId),
+//   addFolder(), removeFolder(folder), setAccent(color), navigate(view), rerender()
+
+const ui = { filter: '', sort: 'title', dir: 1, playlistId: null, album: null, libraryTab: 'tracks' };
 
 export function formatDuration(sec) {
   sec = Math.max(0, Math.floor(Number(sec) || 0));
@@ -89,6 +97,7 @@ const countLabel = (n) => `${n} ${plural(n, 'utwór', 'utwory', 'utworów')}`;
 export function renderView(viewName, container, state, actions) {
   state = state || {}; actions = actions || {};
   const rerender = () => renderView(viewName, container, state, actions);
+  // Call an action, then re-render locally after state may have changed (host app can also re-render).
   const act = async (name, ...args) => {
     try { if (typeof actions[name] === 'function') await actions[name](...args); } catch (e) { console.error(e); }
     if (container.isConnected) { const fresh = typeof actions.getState === 'function' ? actions.getState() : state; state = fresh || state; rerender(); }
@@ -102,6 +111,7 @@ export function renderView(viewName, container, state, actions) {
   fn(root, ctx);
 }
 
+// ---------- shared: playlist picker popup ----------
 function openPlaylistMenu(anchor, trackId, ctx) {
   document.querySelectorAll('.vyra-popup').forEach((p) => p.remove());
   const pls = ctx.state.playlists || [];
@@ -130,6 +140,7 @@ function openPlaylistMenu(anchor, trackId, ctx) {
   setTimeout(() => document.addEventListener('mousedown', outside, true), 0);
 }
 
+// ---------- track table (supports drag-and-drop reorder when opts.onReorder is set) ----------
 function trackTable(tracks, ctx, opts = {}) {
   const { state } = ctx;
   const favs = new Set(state.favorites || []);
@@ -217,9 +228,81 @@ function trackTable(tracks, ctx, opts = {}) {
   return table;
 }
 
+// ---------- library (Utwory + Playlisty + Polubione) ----------
 function library(root, ctx) {
   const { state } = ctx;
+  const params = state.params || {};
+  if (params.tab && ['tracks', 'playlists', 'favorites'].includes(params.tab)) {
+    ui.libraryTab = params.tab;
+    if (params.playlistId) ui.playlistId = params.playlistId;
+    delete params.tab;
+    delete params.playlistId;
+  }
+
   const all = state.tracks || [];
+  const pls = state.playlists || [];
+  const map = byId(state);
+  const favCount = (state.favorites || []).filter((id) => map.has(id)).length;
+  const totalSec = all.reduce((s, t) => s + (Number(t.duration) || 0), 0);
+  const totalMin = Math.round(totalSec / 60);
+  const totalLabel = totalMin >= 60 ? `${Math.floor(totalMin / 60)} godz. ${totalMin % 60} min` : `${totalMin} min`;
+
+  const heroStrip = h('section', { class: 'lib-hero-strip' },
+    h('div', { class: 'lib-hero-left' },
+      h('span', { class: 'lib-hero-kicker', text: 'Twoja kolekcja muzyczna' }),
+      h('h1', { class: 'lib-hero-title', text: 'Biblioteka' }),
+      h('div', { class: 'lib-hero-pills' },
+        h('span', { class: 'lib-hero-pill', text: countLabel(all.length) }),
+        h('span', { class: 'lib-hero-pill', text: `${pls.length} ${plural(pls.length, 'playlista', 'playlisty', 'playlist')}` }),
+        h('span', { class: 'lib-hero-pill', text: `${favCount} polubionych` }),
+        totalSec > 0 ? h('span', { class: 'lib-hero-pill', text: totalLabel }) : null)),
+    h('div', { class: 'lib-hero-actions' },
+      btn('▶ Odtwórz wszystko', () => { if (all.length) ctx.act('playAll', all.map((t) => t.id)); }, 'primary'),
+      btn('Losuj', () => {
+        if (!all.length) return;
+        const shuffled = [...all].sort(() => Math.random() - 0.5).map((t) => t.id);
+        ctx.act('playAll', shuffled);
+      }),
+      btn('+ Dodaj folder', () => ctx.act('addFolder'))));
+  root.appendChild(heroStrip);
+
+  const subtabs = h('div', { class: 'lib-subtabs', role: 'tablist', 'aria-label': 'Sekcje Biblioteki' });
+  const tabsDef = [
+    { id: 'tracks', label: 'Utwory', count: all.length },
+    { id: 'playlists', label: 'Playlisty', count: pls.length },
+    { id: 'favorites', label: 'Polubione', count: favCount },
+  ];
+  tabsDef.forEach((t) => {
+    const active = ui.libraryTab === t.id;
+    const b = h('button', {
+      type: 'button',
+      role: 'tab',
+      'aria-selected': String(active),
+      class: 'lib-subtab' + (active ? ' active' : ''),
+      onClick: () => {
+        if (ui.libraryTab === t.id && t.id === 'playlists' && ui.playlistId) {
+          ui.playlistId = null;
+        } else {
+          ui.libraryTab = t.id;
+        }
+        ctx.rerender();
+      },
+    },
+      h('span', { text: t.label }),
+      h('span', { class: 'lib-subtab-count', text: String(t.count) }));
+    subtabs.appendChild(b);
+  });
+  root.appendChild(subtabs);
+
+  if (ui.libraryTab === 'playlists') {
+    playlists(root, ctx);
+    return;
+  }
+  if (ui.libraryTab === 'favorites') {
+    favorites(root, ctx);
+    return;
+  }
+
   const q = ui.filter.trim().toLowerCase();
   let list = all.filter((t) => !q || [t.title, t.artist, t.album, t.format].some((v) => String(v || '').toLowerCase().includes(q)));
   const key = ui.sort;
@@ -246,6 +329,7 @@ function library(root, ctx) {
   root.appendChild(trackTable(list, ctx));
 }
 
+// ---------- playlists ----------
 const PLAYLIST_PALETTES = [
   { id: 'mint',   label: 'Mięta',    g: 'linear-gradient(135deg, #1b4332 0%, #40916c 52%, #b7e4c7 100%)', tint: 'rgba(183,228,199,.16)' },
   { id: 'indigo', label: 'Indygo',   g: 'linear-gradient(135deg, #1e1b4b 0%, #4338ca 52%, #818cf8 100%)', tint: 'rgba(129,140,248,.18)' },
@@ -334,6 +418,7 @@ function openCreatePlaylistModal(ctx) {
     swatches.appendChild(sw);
   });
 
+  // Optional initial track picker
   let pickerSection = null;
   if (allTracks.length) {
     const filterInput = h('input', { type: 'search', class: 'pl-modal-input pl-picker-filter', placeholder: 'Dodaj utwory od razu (szukaj w bibliotece)…' });
@@ -495,18 +580,20 @@ function playlists(root, ctx) {
   root.appendChild(grid);
 }
 
+// ---------- favorites ----------
 function favorites(root, ctx) {
   const map = byId(ctx.state);
   const tracks = (ctx.state.favorites || []).map((id) => map.get(id)).filter(Boolean);
-  root.appendChild(header('Ulubione', countLabel(tracks.length),
+  root.appendChild(header('Polubione', countLabel(tracks.length),
     tracks.length ? btn('▶ Odtwórz wszystkie', () => ctx.act('playAll', tracks.map((t) => t.id)), 'primary') : null));
-  if (!tracks.length) return root.appendChild(empty('Brak ulubionych', 'Kliknij serduszko przy utworze.'));
+  if (!tracks.length) return root.appendChild(empty('Brak polubionych', 'Kliknij serduszko przy utworze.'));
   root.appendChild(h('div', { class: 'reorder-hint', text: 'Chwyć utwór i przeciągnij w górę lub w dół, aby ustawić własną kolejność' }));
   root.appendChild(trackTable(tracks, ctx, {
     onReorder: (newIds) => ctx.act('reorderFavorites', newIds),
   }));
 }
 
+// ---------- albums ----------
 function albums(root, ctx) {
   const groups = new Map();
   (ctx.state.tracks || []).forEach((t) => {
@@ -539,6 +626,7 @@ function albums(root, ctx) {
   root.appendChild(grid);
 }
 
+// ---------- queue ----------
 function queue(root, ctx) {
   const { state } = ctx;
   const map = byId(state);
@@ -568,6 +656,7 @@ function queue(root, ctx) {
   root.appendChild(list);
 }
 
+// ---------- settings ----------
 export const ACCENTS = [
   ['Vyra Indigo', '#5e6ad2'], ['Violet', '#8b5cf6'], ['Emerald', '#10b981'], ['Rose', '#f43f5e'], ['Amber', '#f59e0b'],
 ];

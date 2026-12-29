@@ -126,6 +126,7 @@ export class AudioEngine {
     }
     const Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) {
+      // No Web Audio: fall back to plain <audio> volume
       this.audio.volume = this.muted ? 0 : this.volume;
       return false;
     }
@@ -133,6 +134,7 @@ export class AudioEngine {
       this.ctx = new Ctx();
       this.source = this.ctx.createMediaElementSource(this.audio);
 
+      // Gentle headroom preamp before EQ so boosted bands never clip
       this.preampNode = this.ctx.createGain();
       this.preampNode.gain.value = 0.72;
 
@@ -145,6 +147,7 @@ export class AudioEngine {
         return f;
       });
 
+      // Parallel Dry / Wet Studio Reverb path (dreamy stereo hall tail)
       this.dryGain = this.ctx.createGain();
       this.wetGain = this.ctx.createGain();
       this.reverbConvolver = this.ctx.createConvolver();
@@ -153,6 +156,7 @@ export class AudioEngine {
       this.reverbFilter.type = "lowpass";
       this.reverbFilter.frequency.value = 4400;
 
+      // Soft brickwall limiter prevents digital crackling/distortion at max volume
       this.limiter = this.ctx.createDynamicsCompressor();
       this.limiter.threshold.value = -3;
       this.limiter.knee.value = 8;
@@ -202,6 +206,7 @@ export class AudioEngine {
       for (let i = 0; i < length; i++) {
         const t = i / length;
         const env = Math.pow(1 - t, decay);
+        // Gentle pre-delay fade-in over first 18ms for smooth vocal clarity
         const fadeIn = Math.min(1, i / (rate * 0.018));
         data[i] = (Math.random() * 2 - 1) * env * fadeIn * 0.65;
       }
@@ -228,6 +233,7 @@ export class AudioEngine {
   }
 
   _applyGain() {
+    // Perceptual volume curve with safe ceiling (max ~0.68) so 100% is clean and never crackles
     const scaled = this.muted ? 0 : Math.pow(clamp(this.volume, 0, 1), 1.35) * 0.68;
     if (this.gainNode && this.ctx) {
       this.gainNode.gain.setTargetAtTime(scaled, this.ctx.currentTime, 0.02);
@@ -318,7 +324,7 @@ export class AudioEngine {
     try {
       await this.audio.play();
     } catch (err) {
-      if (err && err.name === "AbortError") return;
+      if (err && err.name === "AbortError") return; // superseded by another load
       this.emit("error", { track: this.currentTrack, message: "Odtwarzanie zablokowane lub plik niedostępny." });
       this.emit("playstate", { playing: false });
     }
@@ -505,6 +511,7 @@ export class AudioEngine {
         this.currentIndex = current ? 0 : -1;
       } else {
         const base = this.originalQueue.length ? this.originalQueue : this.queue;
+        // keep tracks added while shuffled
         const extra = this.queue.filter((t) => !base.includes(t));
         this.queue = [...base, ...extra];
         this.currentIndex = current ? this.queue.indexOf(current) : -1;
