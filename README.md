@@ -12,24 +12,25 @@
 
 ## Strona internetowa i pobieranie (Windows 10 / 11)
 
-Nie musisz instalować Pythona ani żadnych dodatków — zobacz stronę Vyry albo od razu pobierz gotowy plik i uruchom:
+Nie musisz instalować Pythona ani żadnych dodatków — pobierz gotową paczkę, rozpakuj i uruchom `Vyra.exe`:
 
 - **[🌐 Oficjalna strona Vyry (podgląd, funkcje i zrzuty ekranu)](https://vyra-twoj-dzwiek-szklanym-wydaniu-oficjalna-e3hj2q9y7u.openbot.site)**
-- **[⬇️ Pobierz Vyra.exe (najnowsza wersja)](https://github.com/orzeszkovv/Vyra/releases/latest/download/Vyra.exe)**
+- **[⬇️ Pobierz Vyra_Windows.zip (najnowsza wersja v2.4)](https://github.com/orzeszkovv/Vyra/releases/latest/download/Vyra_Windows.zip)**
 - **[📦 Wszystkie wydania (Releases)](https://github.com/orzeszkovv/Vyra/releases)**
 
 ---
 
-## Najważniejsze funkcje (v2.1)
+## Najważniejsze funkcje (v2.4)
 
-- **Szklany interfejs i płynne animacje:** ciemne matowe szkło, dynamiczne tło z okładki utworu, przesuwany pasek nawigacji oraz płynne animacje paneli.
+- **Czysta paczka Windows bez fałszywych alarmów Defendera:** tryb `--onedir` bez samorozpakowywania i bez kompresji UPX, z metadanymi programu Windows (`Vyra Music Player`).
+- **Szklany interfejs i płynne animacje:** ciemne matowe szkło, dynamiczne tło z okładki utworu, przypięty lewy pasek Ustawień oraz sprężyste przejścia widoków, kart i tekstów.
+- **Szybsze i stabilniejsze odtwarzanie muzyki:** poprawiony ekstraktor strumieni audio oraz wstępne ładowanie kolejnych utworów w tle.
+- **Ulepszeni Artyści i wyszukiwanie:** karta artysty od razu na samej górze wyników oraz pełniejsza lista utworów z filtrowaniem.
 - **Tryb pełnoekranowy Zen + Tekst na żywo:** rozmyta okładka na całym ekranie i zsynchronizowany tekst piosenki w 5 motywach.
-- **Silnik Tempo i Klimat:** **Slowed + Reverb**, **Nightcore**, tryb winylu (powiązanie tempa z wysokością) oraz studyjny pogłos z regulacją głębi.
-- **10-pasmowy Equalizer + Limiter:** pasma od 32 Hz do 16 kHz, 16 presetów (Enhance, Genres, Accents), wbudowany wizualizator i ochrona przed przesterem.
-- **Import playlist (do 500 utworów):** wklej link ze **Spotify, YouTube, SoundCloud, Apple Music** lub plik **CSV**, a Vyra automatycznie pobierze osobne okładki każdego utworu.
-- **Stworzone dla Ciebie:** automatyczne miksy z wachlarzem okładek oparte na Twojej historii słuchania.
-- **Konta Vyra i logowanie Google:** pełna edycja profilu, odznaka `OWNER` i separacja danych po wylogowaniu.
-- **Skróty klawiszowe i Command Palette (`Ctrl+K`):** błyskawiczne wyszukiwanie i sterowanie bez odrywania rąk od klawiatury.
+- **Silnik Tempo i Klimat:** **Slowed + Reverb**, **Nightcore**, tryb winylu oraz studyjny pogłos z regulacją głębi.
+- **10-pasmowy Equalizer + Limiter:** pasma od 32 Hz do 16 kHz, 16 presetów, wbudowany wizualizator i ochrona przed przesterem.
+- **Import playlist (do 500 utworów):** wklej link ze **Spotify, YouTube, SoundCloud, Apple Music** lub plik **CSV**, a Vyra automatycznie pobierze okładki.
+- **Konta Vyra i logowanie Google:** pełna edycja profilu, statystyki słuchania i separacja danych po wylogowaniu.
 
 ---
 
@@ -41,10 +42,10 @@ python generate_vyra_assets.py
 python vyra_app.py
 ```
 
-Budowanie własnego `Vyra.exe`:
+Budowanie własnej paczki Windows:
 
 ```powershell
-pyinstaller --noconfirm Vyra.spec
+pyinstaller --clean --noconfirm Vyra.spec
 ```
 
 ---

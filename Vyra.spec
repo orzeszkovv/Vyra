@@ -4,7 +4,6 @@ from PyInstaller.utils.hooks import collect_data_files
 datas = [('ui', 'ui'), ('assets', 'assets')]
 datas += collect_data_files('certifi')
 
-
 a = Analysis(
     ['vyra_app.py'],
     pathex=[],
@@ -23,21 +22,31 @@ pyz = PYZ(a.pure)
 exe = EXE(
     pyz,
     a.scripts,
-    a.binaries,
-    a.datas,
     [],
+    exclude_binaries=True,
     name='Vyra',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
-    upx=True,
-    upx_exclude=[],
-    runtime_tmpdir=None,
+    upx=False,
     console=False,
     disable_windowed_traceback=False,
     argv_emulation=False,
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
+    uac_admin=False,
+    uac_uiaccess=False,
+    version='version_info.txt',
     icon=['assets/icon.ico'],
+)
+
+coll = COLLECT(
+    exe,
+    a.binaries,
+    a.datas,
+    strip=False,
+    upx=False,
+    upx_exclude=[],
+    name='Vyra',
 )

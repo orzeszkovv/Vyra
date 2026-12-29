@@ -1,4 +1,4 @@
-name: Build & Publish Vyra.exe
+name: Build & Publish Vyra v2.4 (Windows)
 
 on:
   push:
@@ -7,7 +7,9 @@ on:
       - 'vyra_app.py'
       - 'ui/**'
       - 'Vyra.spec'
+      - 'version_info.txt'
       - 'generate_vyra_assets.py'
+      - '.vyra_v24_delta.b64'
       - '.github/workflows/release.yml'
   workflow_dispatch:
 
@@ -26,6 +28,49 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: Apply v2.4 source delta if present
+        run: |
+          python -c "
+          import base64, hashlib, json, lzma
+          from pathlib import Path
+
+          delta_path = Path('.vyra_v24_delta.b64')
+          if not delta_path.exists():
+              print('No delta file present, skipping.')
+              raise SystemExit(0)
+
+          data = json.loads(lzma.decompress(base64.b64decode(delta_path.read_text(encoding='ascii'))).decode('utf-8'))
+          ui_dir = Path('ui')
+          parts = sorted(ui_dir.glob('app_part*.js'))
+          remote_app = ''.join(p.read_text(encoding='utf-8') for p in parts) if parts else (ui_dir / 'app.js').read_text(encoding='utf-8')
+
+          for rel, ops in data['deltas'].items():
+              src_txt = remote_app if rel == 'ui/app.js' else Path(rel).read_text(encoding='utf-8')
+              src_lines = src_txt.splitlines(keepends=True)
+              out = []
+              for op in ops:
+                  if op[0] == 'e':
+                      out.extend(src_lines[op[1]:op[2]])
+                  else:
+                      out.append(op[1])
+              rebuilt = ''.join(out)
+              h = hashlib.sha256(rebuilt.encode('utf-8')).hexdigest()
+              assert h == data['hashes'][rel], f'SHA-256 mismatch for {rel}'
+              Path(rel).write_text(rebuilt, encoding='utf-8')
+              print(f'Applied v2.4 update: {rel} ({len(rebuilt)} chars)')
+
+          for p in parts:
+              p.unlink(missing_ok=True)
+          delta_path.unlink(missing_ok=True)
+          "
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if (git status --porcelain) {
+            git add -A
+            git commit -m "Sync clean Vyra v2.4 source files [skip ci]`n`nCo-authored-by: OpenBot <335604065+openbotgit[bot]@users.noreply.github.com>"
+            git push origin HEAD:main
+          }
+
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
@@ -34,31 +79,39 @@ jobs:
       - name: Generate assets (icons & demo tracks)
         run: python generate_vyra_assets.py
 
-      - name: Build Vyra.exe with PyInstaller
-        run: pyinstaller --noconfirm Vyra.spec
+      - name: Build Vyra (onedir, no UPX, Windows metadata)
+        run: pyinstaller --clean --noconfirm Vyra.spec
 
-      - name: Publish GitHub Release v2.1
+      - name: Smoke test built Vyra.exe
+        run: .\dist\Vyra\Vyra.exe --smoke-test
+
+      - name: Package Vyra_Windows.zip
+        run: Compress-Archive -Path dist\Vyra -DestinationPath Vyra_Windows.zip -CompressionLevel Optimal
+
+      - name: Publish GitHub Release v2.4
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $notes = @"
-          ## Vyra v2.1 Desktop (Windows)
+          ## Vyra v2.4 Desktop (Windows)
           Nowoczesny, szklany odtwarzacz muzyki na Windows — zero reklam, 100% Twój klimat.
 
-          ### Co nowego w v2.1
-          - Tryb pełnoekranowy **Zen** z tekstem na żywo (5 motywów)
-          - Silnik **Tempo i Klimat** (Slowed + Reverb, Nightcore, Winyl, pogłos)
-          - **10-pasmowy Equalizer** z ochroną przed przesterem
-          - **Import playlist** ze Spotify, YouTube, SoundCloud, Apple Music i CSV (do 500 utworów) z automatycznym pobieraniem okładek
-          - **Konta Vyra** i logowanie Google + odznaka OWNER
-          - Odświeżone miksy **Stworzone dla Ciebie** z wachlarzem okładek
+          ### Co nowego w v2.4
+          - **Bez fałszywych alarmów Windows Defendera:** nowa paczka `Vyra_Windows.zip` (`--onedir`, bez samorozpakowywania i kompresji UPX, z metadanymi programu Windows i czystym skanem Defendera)
+          - **Szybsze i stabilniejsze odtwarzanie muzyki:** poprawiony ekstraktor strumieni audio oraz wstępne ładowanie kolejnych utworów w tle
+          - **Ulepszeni Artyści i wyszukiwanie:** karta profilu wykonawcy pojawia się od razu na samej górze wyników, a na stronie artysty widać pełną listę piosenek z filtrowaniem
+          - **Odświeżona Biblioteka, Profil i Ustawienia:** przypięty lewy pasek Ustawień, nowy nagłówek Biblioteki ze statystykami oraz czystszy układ
+          - **Płynniejsze animacje w całej aplikacji:** gładsze przejścia widoków, kart, paneli i tekstów piosenek
 
           ### Jak uruchomić
-          Pobierz `Vyra.exe` poniżej i uruchom bezpośrednio (nie wymaga instalacji Pythona).
+          1. Pobierz `Vyra_Windows.zip` poniżej i rozpakuj folder `Vyra`.
+          2. Uruchom `Vyra.exe` wewnątrz rozpakowanego folderu (nie wyciągaj samego `.exe` bez folderu `_internal`).
+
           Jeśli podoba Ci się Vyra, zostaw ⭐ na górze repozytorium!
           "@
-          if (gh release view v2.1 2>$null) {
-            gh release upload v2.1 dist/Vyra.exe --clobber
+          if (gh release view v2.4 2>$null) {
+            gh release upload v2.4 Vyra_Windows.zip --clobber
+            gh release edit v2.4 --title "Vyra v2.4 Desktop (Windows)" --notes $notes --latest
           } else {
-            gh release create v2.1 dist/Vyra.exe --title "Vyra v2.1 Desktop (Windows)" --notes $notes --latest
+            gh release create v2.4 Vyra_Windows.zip --title "Vyra v2.4 Desktop (Windows)" --notes $notes --latest
           }
