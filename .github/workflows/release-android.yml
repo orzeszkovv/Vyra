@@ -18,67 +18,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Bootstrap Android source into repo if needed
-        run: |
-          python3 - << 'PY'
-          import hashlib, json, lzma, pathlib, shutil, urllib.request
-
-          android_root = pathlib.Path("android")
-          if (android_root / "app/build.gradle.kts").exists():
-              print("Android source already present in repository.")
-              raise SystemExit(0)
-
-          url = "https://files.catbox.moe/2xzu1b.lzma"
-          expected_sha = "d8a3440b23ffb72ce4853497f966de67d49642906e697e287f1281757830a5c6"
-          req = urllib.request.Request(url, headers={"User-Agent": "Vyra-CI/2.9"})
-          raw_lzma = urllib.request.urlopen(req, timeout=60).read()
-          got_sha = hashlib.sha256(raw_lzma).hexdigest()
-          assert got_sha == expected_sha, f"Bundle SHA-256 mismatch: {got_sha} != {expected_sha}"
-
-          data = json.loads(lzma.decompress(raw_lzma).decode("utf-8"))
-          hashes = data["hashes"]
-
-          # 1. Write all Android-only files
-          for rel, txt in data["full"].items():
-              assert hashlib.sha256(txt.encode("utf-8")).hexdigest() == hashes[rel], f"Hash mismatch: {rel}"
-              dst = android_root / rel
-              dst.parent.mkdir(parents=True, exist_ok=True)
-              dst.write_text(txt, encoding="utf-8")
-
-          # 2. Reconstruct Android UI files from Desktop ui/ + verified line deltas
-          desktop_ui = pathlib.Path("ui")
-          for rel, ops in data["deltas"].items():
-              name = pathlib.Path(rel).name
-              d_txt = (desktop_ui / name).read_text(encoding="utf-8").replace("\r\n", "\n")
-              d_lines = d_txt.splitlines(keepends=True)
-              out = []
-              for op in ops:
-                  if op[0] == "e":
-                      out.extend(d_lines[op[1]:op[2]])
-                  else:
-                      out.append(op[1])
-              rebuilt = "".join(out)
-              assert hashlib.sha256(rebuilt.encode("utf-8")).hexdigest() == hashes[rel], f"Delta hash mismatch: {rel}"
-              dst = android_root / rel
-              dst.parent.mkdir(parents=True, exist_ok=True)
-              dst.write_text(rebuilt, encoding="utf-8")
-
-          # 3. Copy identical shared UI assets
-          for shared_name in ("styles.css", "commandPalette.js"):
-              dst = android_root / "app/src/main/assets/ui" / shared_name
-              dst.parent.mkdir(parents=True, exist_ok=True)
-              shutil.copy2(desktop_ui / shared_name, dst)
-
-          print("Successfully unpacked and verified all Vyra Android v2.9 source files.")
-          PY
-
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if [ -n "$(git status --porcelain android)" ]; then
-            git add android
-            git commit -m "Add Vyra v2.9 Android source tree [skip ci]" -m "Co-authored-by: OpenBot <335604065+openbotgit[bot]@users.noreply.github.com>"
-            git push origin HEAD:main
-          fi
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
 
       - name: Setup JDK 17
         uses: actions/setup-java@v4
@@ -93,9 +36,9 @@ jobs:
 
       - name: Generate Android launcher icons
         run: |
-          python3 -m pip install --quiet pillow
-          python3 generate_vyra_assets.py
-          python3 - << 'PY'
+          pip install --quiet pillow numpy
+          python generate_vyra_assets.py
+          python - << 'PY'
           from pathlib import Path
           from PIL import Image
           im = Image.open("assets/icon.png").convert("RGBA")
