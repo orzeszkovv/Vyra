@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vyra</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/mobile.css">
+</head>
+<body>
+  <div id="ambient-bg" aria-hidden="true">
+    <span class="ambient-orb orb-1"></span>
+    <span class="ambient-orb orb-2"></span>
+    <span class="ambient-orb orb-3"></span>
+  </div>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="icon-home" viewBox="0 0 24 24"><path d="M3.5 10.7 10.9 4.5a1.8 1.8 0 0 1 2.2 0l7.4 6.2c.32.27.5.67.5 1.1V18.8A2.2 2.2 0 0 1 18.8 21h-3.6a1.2 1.2 0 0 1-1.2-1.2v-4.2a2 2 0 0 0-4 0v4.2A1.2 1.2 0 0 1 8.8 21H5.2A2.2 2.2 0 0 1 3 18.8v-7c0-.43.18-.83.5-1.1Z" fill="currentColor" fill-opacity=".14"/><path d="M9.8 21v-5.2a2.2 2.2 0 0 1 4.4 0V21" fill="currentColor" fill-opacity=".22"/></symbol>
+    <symbol id="icon-discover" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity=".1"/><path d="m16.2 7.8-2.4 5.8-6 2.6 2.4-5.8 6-2.6Z" fill="currentColor" fill-opacity=".28"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="icon-library" viewBox="0 0 24 24"><rect x="3.2" y="4.5" width="4.4" height="15" rx="1.6" fill="currentColor" fill-opacity=".16"/><rect x="9.8" y="4.5" width="4.4" height="15" rx="1.6" fill="currentColor" fill-opacity=".16"/><path d="m16.4 5.8 3.6 12.6a1.4 1.4 0 0 1-.96 1.72l-1.1.32a1.4 1.4 0 0 1-1.72-.96L12.6 6.88" fill="currentColor" fill-opacity=".1"/></symbol>
+    <symbol id="icon-playlists" viewBox="0 0 24 24"><path d="M4 6.5h11M4 11.5h8.5M4 16.5h6.5"/><path d="M16.5 17.2V8.6a1.2 1.2 0 0 1 .9-1.16l3.1-.78a.75.75 0 0 1 .93.73v2.9"/><circle cx="14.2" cy="17.2" r="2.4" fill="currentColor" fill-opacity=".24"/></symbol>
+    <symbol id="icon-heart" viewBox="0 0 24 24"><path d="M12 20.6c-.35 0-.7-.12-.98-.35C6.5 16.45 3.2 13.3 3.2 9.2A5 5 0 0 1 8.2 4.2c1.62 0 3.02.82 3.8 2.08A4.6 4.6 0 0 1 15.8 4.2a5 5 0 0 1 5 5c0 4.1-3.3 7.25-7.82 11.05-.28.23-.63.35-.98.35Z" fill="currentColor" fill-opacity=".12"/></symbol>
+    <symbol id="icon-albums" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity=".12"/><circle cx="12" cy="12" r="2.8" fill="currentColor" fill-opacity=".28"/><path d="M12 6.6a5.4 5.4 0 0 1 5.4 5.4"/></symbol>
+    <symbol id="icon-queue" viewBox="0 0 24 24"><path d="M4 6.5h16M4 12h10.5M4 17.5h8"/><path d="m16.2 13.8 4.6 3.1a.6.6 0 0 1 0 1l-4.6 3.1a.6.6 0 0 1-.94-.5v-6.2a.6.6 0 0 1 .94-.5Z" fill="currentColor" fill-opacity=".28"/></symbol>
+    <symbol id="icon-lyrics" viewBox="0 0 24 24"><rect x="3.8" y="4.2" width="16.4" height="15.6" rx="4" fill="currentColor" fill-opacity=".12"/><path d="M8 9.2h8M8 12.8h6.2M8 16.2h4"/></symbol>
+    <symbol id="icon-search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8" fill="currentColor" fill-opacity=".1"/><path d="m16 16 4.6 4.6" stroke-width="2.2"/></symbol>
+    <symbol id="icon-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke-width="2.2"/></symbol>
+    <symbol id="icon-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2" fill="currentColor" fill-opacity=".24"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1.08-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1.08 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></symbol>
+    <symbol id="icon-shuffle" viewBox="0 0 24 24"><path d="M3.5 7h2.4c3.4 0 5.4 10 9.6 10h4.5m-2.8-2.8 2.8 2.8-2.8 2.8M3.5 17h2.4c1.6 0 2.9-1.2 4-3M14 9.8C15 8.1 16.3 7 18.2 7H20m-2.8-2.8L20 7l-2.8 2.8"/></symbol>
+    <symbol id="icon-prev" viewBox="0 0 24 24"><rect x="5" y="5.8" width="2.4" height="12.4" rx="1.2" fill="currentColor" stroke="none"/><path d="M18.6 6.7c0-1.05-1.15-1.66-2.02-1.06l-7.2 5.1a1.28 1.28 0 0 0 0 2.12l7.2 5.1c.87.6 2.02 0 2.02-1.06Z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="icon-play" viewBox="0 0 24 24"><path d="M7.2 5.2c0-1.08 1.2-1.74 2.12-1.16l10.8 6.8a1.36 1.36 0 0 1 0 2.32l-10.8 6.8c-.92.58-2.12-.08-2.12-1.16Z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="icon-pause" viewBox="0 0 24 24"><rect x="5.6" y="4.5" width="4.8" height="15" rx="2" fill="currentColor" stroke="none"/><rect x="13.6" y="4.5" width="4.8" height="15" rx="2" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="icon-next" viewBox="0 0 24 24"><rect x="16.6" y="5.8" width="2.4" height="12.4" rx="1.2" fill="currentColor" stroke="none"/><path d="M5.4 6.7c0-1.05 1.15-1.66 2.02-1.06l7.2 5.1a1.28 1.28 0 0 1 0 2.12l-7.2 5.1c-.87.6-2.02 0-2.02-1.06Z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="icon-repeat" viewBox="0 0 24 24"><path d="M4 11.5V9.5a3.5 3.5 0 0 1 3.5-3.5H19.5m-2.8-2.8L19.5 6l-2.8 2.8M20 12.5v2a3.5 3.5 0 0 1-3.5 3.5H4.5m2.8-2.8L4.5 18l2.8 2.8"/></symbol>
+    <symbol id="icon-eq" viewBox="0 0 24 24"><path d="M6 20v-6.5M6 8.5V4M12 20v-2.5M12 12.5V4M18 20v-8.5M18 6.5V4"/><circle cx="6" cy="11" r="2.2" fill="currentColor" fill-opacity=".28"/><circle cx="12" cy="15" r="2.2" fill="currentColor" fill-opacity=".28"/><circle cx="18" cy="9" r="2.2" fill="currentColor" fill-opacity=".28"/></symbol>
+    <symbol id="icon-volume" viewBox="0 0 24 24"><path d="M3.5 9.5h3.8l4.9-4.1a.7.7 0 0 1 1.15.54v12.12a.7.7 0 0 1-1.15.54L7.3 14.5H3.5a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1Z" fill="currentColor" fill-opacity=".2"/><path d="M16.5 8.8a4.5 4.5 0 0 1 0 6.4M19.2 6.1a8.3 8.3 0 0 1 0 11.8"/></symbol>
+    <symbol id="icon-mute" viewBox="0 0 24 24"><path d="M3.5 9.5h3.8l4.9-4.1a.7.7 0 0 1 1.15.54v12.12a.7.7 0 0 1-1.15.54L7.3 14.5H3.5a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1Z" fill="currentColor" fill-opacity=".2"/><path d="m16.5 9.5 4.8 4.8m0-4.8-4.8 4.8"/></symbol>
+    <symbol id="icon-timer" viewBox="0 0 24 24"><circle cx="12" cy="13.2" r="7.4" fill="currentColor" fill-opacity=".12"/><path d="M12 9.2v4l2.8 1.6M9.5 3h5M12 3v2.7"/></symbol>
+    <symbol id="icon-expand" viewBox="0 0 24 24"><path d="M15 4h5v5M9 20H4v-5M20 4l-6.2 6.2M4 20l6.2-6.2"/></symbol>
+    <symbol id="icon-user" viewBox="0 0 24 24"><circle cx="12" cy="8.2" r="3.8" fill="currentColor" fill-opacity=".24"/><path d="M4.8 20a7.2 7.2 0 0 1 14.4 0" fill="currentColor" fill-opacity=".12"/></symbol>
+    <symbol id="icon-import" viewBox="0 0 24 24"><path d="M12 4v10.5m0 0-3.8-3.8M12 14.5l3.8-3.8"/><path d="M4.5 16.5v1.8A2.2 2.2 0 0 0 6.7 20.5h10.6a2.2 2.2 0 0 0 2.2-2.2v-1.8"/></symbol>
+    <symbol id="icon-close" viewBox="0 0 24 24"><path d="m6.5 6.5 11 11M17.5 6.5l-11 11" stroke-width="2.1"/></symbol>
+    <symbol id="icon-sparkle" viewBox="0 0 24 24"><path d="M12 3 14.3 9.1 20.4 11.4l-6.1 2.3L12 19.8l-2.3-6.1-6.1-2.3 6.1-2.3Z" fill="currentColor" fill-opacity=".28"/></symbol>
+    <symbol id="icon-chart" viewBox="0 0 24 24"><rect x="3.8" y="12.5" width="3.8" height="7.5" rx="1.4" fill="currentColor" fill-opacity=".24"/><rect x="10.1" y="7.5" width="3.8" height="12.5" rx="1.4" fill="currentColor" fill-opacity=".24"/><rect x="16.4" y="4" width="3.8" height="16" rx="1.4" fill="currentColor" fill-opacity=".24"/></symbol>
+    <symbol id="icon-share" viewBox="0 0 24 24"><circle cx="18" cy="5.5" r="2.5" fill="currentColor" fill-opacity=".2"/><circle cx="6" cy="12" r="2.5" fill="currentColor" fill-opacity=".2"/><circle cx="18" cy="18.5" r="2.5" fill="currentColor" fill-opacity=".2"/><path d="m8.3 10.8 7.4-4.1M8.3 13.2l7.4 4.1"/></symbol>
+  </svg>
+
+  <header class="topbar">
+    <div class="brand">
+      <svg width="24" height="24" viewBox="0 0 28 28" aria-hidden="true">
+        <path fill="currentColor" d="M1 4h6l8 16-3 6zM10 4h6l3.2 6.5-3 6z"/>
+        <path fill="var(--accent)" d="M21 4h6L16.5 26h-6z"/>
+      </svg>
+      <span>Vyra</span>
+    </div>
+    <nav id="main-nav" aria-label="Nawigacja główna">
+      <span class="nav-pill-active" id="nav-pill-active" aria-hidden="true"></span>
+      <span class="nav-pill-hover" id="nav-pill-hover" aria-hidden="true"></span>
+      <button class="nav-tab active" data-view="home" title="Strona główna"><svg class="icon" aria-hidden="true"><use href="#icon-home"/></svg><span>Start</span></button>
+      <button class="nav-tab" data-view="discover" title="Odkrywaj nastroje i gatunki"><svg class="icon" aria-hidden="true"><use href="#icon-discover"/></svg><span>Odkrywaj</span></button>
+      <button class="nav-tab" id="btn-live-search" type="button" title="Szukaj na żywo (YouTube, SoundCloud, Biblioteka)"><svg class="icon" aria-hidden="true"><use href="#icon-search"/></svg><span>Szukaj</span></button>
+      <button class="nav-tab" data-view="library" title="Biblioteka, Playlisty i Polubione"><svg class="icon" aria-hidden="true"><use href="#icon-library"/></svg><span>Biblioteka</span><span class="nav-count" id="count-library"></span></button>
+    </nav>
+    <button id="m-floating-search-btn" class="m-floating-search-btn" type="button" title="Szukaj muzyki" aria-label="Szukaj muzyki">
+      <svg class="icon" aria-hidden="true"><use href="#icon-search"/></svg>
+    </button>
+    <div class="top-actions">
+      <button id="btn-account" class="account-pill-btn" title="Konto Vyra" aria-label="Konto Vyra">
+        <span id="top-account-avatar" class="top-account-avatar"><svg class="icon" aria-hidden="true"><use href="#icon-user"/></svg></span>
+        <span id="top-account-label">Zaloguj się</span>
+      </button>
+      <button id="btn-settings" class="pill-icon-btn" title="Ustawienia" aria-label="Ustawienia"><svg class="icon" aria-hidden="true"><use href="#icon-settings"/></svg></button>
+    </div>
+  </header>
+
+  <main id="view-root" tabindex="-1"></main>
+
+  <footer class="player-bar" aria-label="Odtwarzacz">
+    <div class="now-playing">
+      <div id="player-cover" title="Tryb pełnoekranowy (F)" role="button" tabindex="0" aria-label="Otwórz widok pełnoekranowy utworu"><svg class="icon" aria-hidden="true"><use href="#icon-albums"/></svg><span class="cover-expand-badge" aria-hidden="true"><svg class="icon"><use href="#icon-expand"/></svg></span></div>
+      <div class="player-meta">
+        <div class="player-title-row">
+          <div id="player-title">Wybierz utwór</div>
+          <span id="mini-eq-bars" class="mini-eq-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+        </div>
+        <div id="player-artist">Vyra</div>
+      </div>
+      <button id="btn-like" title="Dodaj do ulubionych (L)" aria-label="Dodaj do ulubionych"><svg class="icon" aria-hidden="true"><use href="#icon-heart"/></svg></button>
+      <button id="btn-share-track" title="Kopiuj i udostępnij utwór" aria-label="Udostępnij utwór"><svg class="icon" aria-hidden="true"><use href="#icon-share"/></svg></button>
+    </div>
+    <div class="transport">
+      <div class="controls">
+        <button id="btn-shuffle" title="Odtwarzanie losowe" aria-label="Odtwarzanie losowe"><svg class="icon" aria-hidden="true"><use href="#icon-shuffle"/></svg></button>
+        <button id="btn-prev" title="Poprzedni utwór" aria-label="Poprzedni utwór"><svg class="icon" aria-hidden="true"><use href="#icon-prev"/></svg></button>
+        <button id="btn-play" title="Odtwórz lub wstrzymaj (Spacja)" aria-label="Odtwórz lub wstrzymaj"><svg class="icon" aria-hidden="true"><use href="#icon-play"/></svg></button>
+        <button id="btn-next" title="Następny utwór" aria-label="Następny utwór"><svg class="icon" aria-hidden="true"><use href="#icon-next"/></svg></button>
+        <button id="btn-repeat" title="Powtarzanie" aria-label="Powtarzanie"><svg class="icon" aria-hidden="true"><use href="#icon-repeat"/></svg></button>
+      </div>
+      <div class="timeline">
+        <span id="time-current">0:00</span>
+        <div class="seek-wrap">
+          <span id="seek-tooltip" class="seek-tooltip" hidden>0:00</span>
+          <input id="seek-bar" type="range" min="0" max="1000" value="0" aria-label="Pozycja w utworze">
+        </div>
+        <span id="time-total" class="time-toggle-btn" title="Kliknij, aby pokazać ile czasu zostało / łączny czas">0:00</span>
+      </div>
+    </div>
+    <div class="player-tools">
+      <button id="btn-speed" class="tool-pill speed-pill" title="Tempo, wysokość i pogłos" aria-label="Tempo, wysokość i pogłos" aria-controls="tempo-drawer">1×</button>
+      <button id="btn-sleep" class="tool-pill" title="Wyłącznik czasowy (Sleep Timer)" aria-label="Wyłącznik czasowy"><svg class="icon" aria-hidden="true"><use href="#icon-timer"/></svg><span id="sleep-badge" class="sleep-badge" hidden></span></button>
+      <button id="btn-eq" class="tool-pill" title="Equalizer" aria-label="Equalizer" aria-controls="eq-drawer"><svg class="icon" aria-hidden="true"><use href="#icon-eq"/></svg></button>
+      <button id="btn-lyrics" class="tool-pill" title="Tekst piosenki" aria-label="Tekst piosenki" aria-controls="lyrics-drawer"><svg class="icon" aria-hidden="true"><use href="#icon-lyrics"/></svg></button>
+      <button id="btn-queue" class="tool-pill" title="Kolejka" aria-label="Kolejka" aria-controls="queue-drawer"><svg class="icon" aria-hidden="true"><use href="#icon-queue"/></svg></button>
+      <button id="btn-mute" title="Wycisz (M)" aria-label="Wycisz"><svg class="icon volume-icon" aria-hidden="true"><use href="#icon-volume"/></svg><svg class="icon muted-icon" aria-hidden="true"><use href="#icon-mute"/></svg></button>
+      <input id="volume-bar" type="range" min="0" max="1" step="0.01" value="0.8" aria-label="Głośność">
+    </div>
+  </footer>
+
+  <!-- Tempo & Vibe Floating Drawer -->
+  <aside id="tempo-drawer" aria-labelledby="tempo-heading" hidden>
+    <div class="eq-top">
+      <div>
+        <h2 id="tempo-heading">Tempo i Klimat</h2>
+        <p class="eq-subtitle">Prędkość, winyl i przestrzeń dźwięku</p>
+      </div>
+      <div class="eq-top-right">
+        <button id="btn-tempo-reset" class="eq-reset-btn" title="Przywróć domyślne">Resetuj</button>
+        <button id="btn-tempo-close" class="icon-btn" title="Zamknij" aria-label="Zamknij panel tempa"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button>
+      </div>
+    </div>
+
+    <div class="tempo-presets" id="tempo-presets">
+      <button type="button" class="tempo-chip active" data-tempo-preset="normal">Normalny</button>
+      <button type="button" class="tempo-chip" data-tempo-preset="slowed">Slowed + Reverb</button>
+      <button type="button" class="tempo-chip" data-tempo-preset="nightcore">Nightcore</button>
+      <button type="button" class="tempo-chip" data-tempo-preset="chill">0.90×</button>
+      <button type="button" class="tempo-chip" data-tempo-preset="fast">1.15×</button>
+      <button type="button" class="tempo-chip" data-tempo-preset="boost">1.25×</button>
+    </div>
+
+    <div class="tempo-control-block">
+      <div class="tempo-block-head">
+        <span class="tempo-label">Tempo</span>
+        <span class="tempo-hint" id="tempo-speed-hint">Oryginalne tempo</span>
+      </div>
+      <div class="tempo-ruler-wrap" id="tempo-ruler" role="slider" tabindex="0" aria-label="Tempo odtwarzania" aria-valuemin="0.5" aria-valuemax="2.0" aria-valuenow="1.0">
+        <div class="tempo-ruler-pointer"></div>
+        <div class="tempo-ruler-ticks" id="tempo-ruler-ticks"></div>
+      </div>
+      <div class="tempo-stepper">
+        <button type="button" class="tempo-step-btn" id="btn-tempo-dec" aria-label="Zmniejsz tempo">−</button>
+        <button type="button" class="tempo-value-pill" id="tempo-value-pill" title="Kliknij, aby zresetować do ×1.00">×1.00</button>
+        <button type="button" class="tempo-step-btn" id="btn-tempo-inc" aria-label="Zwiększ tempo">+</button>
+      </div>
+    </div>
+
+    <div class="tempo-control-block">
+      <div class="tempo-block-head">
+        <span class="tempo-label">Wysokość</span>
+        <span class="tempo-hint" id="pitch-hint">Oryginalna tonacja</span>
+      </div>
+      <div class="tempo-ruler-wrap" id="pitch-ruler" role="slider" tabindex="0" aria-label="Wysokość dźwięku w półtonach" aria-valuemin="-12" aria-valuemax="12" aria-valuenow="0">
+        <div class="tempo-ruler-pointer"></div>
+        <div class="tempo-ruler-ticks" id="pitch-ruler-ticks"></div>
+      </div>
+      <div class="tempo-stepper">
+        <button type="button" class="tempo-step-btn" id="btn-pitch-dec" aria-label="Obniż wysokość">−</button>
+        <button type="button" class="tempo-value-pill" id="pitch-value-pill" title="Kliknij, aby zresetować tonację">0.0 st</button>
+        <button type="button" class="tempo-step-btn" id="btn-pitch-inc" aria-label="Podwyższ wysokość">+</button>
+      </div>
+    </div>
+
+    <div class="tempo-toggles">
+      <div class="tempo-toggle-row">
+        <div>
+          <div class="tempo-toggle-title">Powiąż tempo z wysokością</div>
+          <div class="tempo-toggle-sub">Styl winylu i kasety: tempo zmienia wysokość dźwięku</div>
+        </div>
+        <label class="switch"><input id="tempo-link-pitch" type="checkbox"><span class="switch-track"></span></label>
+      </div>
+      <div class="tempo-toggle-row">
+        <div>
+          <div class="tempo-toggle-title">Zachowaj dla kolejnych utworów</div>
+          <div class="tempo-toggle-sub">Ustawienia pozostają aktywne dla następnych utworów</div>
+        </div>
+        <label class="switch"><input id="tempo-keep-next" type="checkbox" checked><span class="switch-track"></span></label>
+      </div>
+      <div class="tempo-toggle-row">
+        <div>
+          <div class="tempo-toggle-title">Pogłos <span class="tempo-sparkle">✦</span></div>
+          <div class="tempo-toggle-sub">Przestrzeń i głębia brzmienia</div>
+        </div>
+        <label class="switch"><input id="tempo-reverb-toggle" type="checkbox"><span class="switch-track"></span></label>
+      </div>
+      <div class="tempo-reverb-depth" id="tempo-reverb-depth" hidden>
+        <span>Głębia pogłosu</span>
+        <input id="tempo-reverb-mix" type="range" min="10" max="85" value="42" aria-label="Głębia pogłosu">
+        <span id="tempo-reverb-pct">42%</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Equalizer Drawer -->
+  <aside id="eq-drawer" aria-labelledby="eq-heading" hidden>
+    <div class="eq-top">
+      <div>
+        <h2 id="eq-heading">Equalizer</h2>
+        <p class="eq-subtitle">Dopasuj brzmienie pasmo po paśmie</p>
+      </div>
+      <div class="eq-top-right">
+        <label class="switch" title="Włącz / wyłącz Equalizer">
+          <input id="eq-toggle" type="checkbox" checked>
+          <span class="switch-track"></span>
+        </label>
+        <button id="btn-eq-close" title="Zamknij" aria-label="Zamknij equalizer"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button>
+      </div>
+    </div>
+
+    <div class="eq-tabs" id="eq-tabs" role="tablist">
+      <button class="eq-tab active" data-eq-cat="Enhance" role="tab" aria-selected="true">Enhance</button>
+      <button class="eq-tab" data-eq-cat="Genres" role="tab" aria-selected="false">Genres</button>
+      <button class="eq-tab" data-eq-cat="Accents" role="tab" aria-selected="false">Accents</button>
+      <button class="eq-tab" data-eq-cat="Moje" role="tab" aria-selected="false">✦ Moje</button>
+    </div>
+
+    <div id="eq-preset-pills" class="eq-preset-pills"></div>
+
+    <div class="eq-curve-wrap" aria-hidden="true">
+      <svg id="eq-curve-svg" viewBox="0 0 440 50" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="eq-curve-fill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="var(--accent)" stop-opacity=".34"/>
+            <stop offset="100%" stop-color="var(--accent)" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        <line x1="0" y1="25" x2="440" y2="25" class="eq-curve-zero"/>
+        <path id="eq-curve-area" fill="url(#eq-curve-fill)"/>
+        <path id="eq-curve-line" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linecap="round"/>
+      </svg>
+    </div>
+
+    <div id="eq-sliders" class="eq-bands">
+      <label class="eq-band"><span class="eq-value" data-eq-value="0">0</span><input type="range" class="eq-slider" data-eq-band="0" min="-12" max="12" step="0.5" value="0" aria-label="32 Hz"><span class="eq-freq">32</span></label>
+      <label class="eq-band"><span class="eq-value" data-eq-value="1">0</span><input type="range" class="eq-slider" data-eq-band="1" min="-12" max="12" step="0.5" value="0" aria-label="64 Hz"><span class="eq-freq">64</span></label>
+      <label class="eq-band"><span class="eq-value" data-eq-value="2">0</span><input type="range" class="eq-slider" data-eq-band="2" min="-12" max="12" step="0.5" value="0" aria-label="125 Hz"><span class="eq-freq">125</span></label>
+      <label class="eq-band"><span class="eq-value" data-eq-value="3">0</span><input type="range" class="eq-slider" data-eq-band="3" min="-12" max="12" step="0.5" value="0" aria-label="250 Hz"><span class="eq-freq">250</span></label>
+      <label class="eq-band"><span class="eq-value" data-eq-value="4">0</span><input type="range" class="eq-slider" data-eq-band="4" min="-12" max="12" step="0.5" value="0" aria-label="500 Hz"><span class="eq-freq">500</span></label>
+      <label class="eq-band"><span class="eq-value" data-eq-value="5">0</span><input type="range" class="eq-slider" data-eq-band="5" min="-12" max="12" step="0.5" value="0" aria-label="1k Hz"><span class="eq-freq">1k</span></label>
+      <label class="eq-band"><span class="eq-value" data-eq-value="6">0</span><input type="range" class="eq-slider" data-eq-band="6" min="-12" max="12" step="0.5" value="0" aria-label="2k Hz"><span class="eq-freq">2k</span></label>
+      <label class="eq-band"><span class="eq-value" data-eq-value="7">0</span><input type="range" class="eq-slider" data-eq-band="7" min="-12" max="12" step="0.5" value="0" aria-label="4k Hz"><span class="eq-freq">4k</span></label>
+      <label class="eq-band"><span class="eq-value" data-eq-value="8">0</span><input type="range" class="eq-slider" data-eq-band="8" min="-12" max="12" step="0.5" value="0" aria-label="8k Hz"><span class="eq-freq">8k</span></label>
+      <label class="eq-band"><span class="eq-value" data-eq-value="9">0</span><input type="range" class="eq-slider" data-eq-band="9" min="-12" max="12" step="0.5" value="0" aria-label="16k Hz"><span class="eq-freq">16k</span></label>
+    </div>
+
+    <div class="eq-footer">
+      <canvas id="visualizer-canvas" width="440" height="50" aria-label="Widmo dźwięku"></canvas>
+      <div class="eq-footer-actions">
+        <button id="eq-save-custom" class="btn primary eq-save-btn" title="Zapisz obecne suwaki jako własne ustawienie">+ Zapisz własne</button>
+        <button id="eq-reset" class="eq-reset-btn">Resetuj</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Queue Drawer (okienko jak Equalizer) -->
+  <aside id="queue-drawer" aria-labelledby="queue-heading" hidden>
+    <div class="eq-top">
+      <div>
+        <h2 id="queue-heading">Kolejka</h2>
+        <p id="queue-count-sub" class="eq-subtitle">0 utworów w kolejce</p>
+      </div>
+      <div class="eq-top-right">
+        <button id="btn-queue-clear" class="eq-reset-btn" title="Wyczyść kolejkę">Wyczyść</button>
+        <button id="btn-queue-close" title="Zamknij kolejkę" aria-label="Zamknij kolejkę"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button>
+      </div>
+    </div>
+    <div id="queue-drawer-body" class="queue-drawer-body"></div>
+  </aside>
+
+  <!-- Lyrics Drawer -->
+  <aside id="lyrics-drawer" aria-labelledby="lyrics-heading" hidden>
+    <div class="lyrics-header">
+      <div class="lyrics-track-info">
+        <div id="lyrics-cover" class="lyrics-cover"></div>
+        <div class="lyrics-meta">
+          <h2 id="lyrics-heading">Tekst piosenki</h2>
+          <p id="lyrics-sub" class="lyrics-sub">Wybierz utwór</p>
+        </div>
+      </div>
+      <div class="lyrics-header-right">
+        <span id="lyrics-source" class="badge"></span>
+        <button id="btn-lyrics-close" title="Zamknij tekst" aria-label="Zamknij tekst"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button>
+      </div>
+    </div>
+    <div id="lyrics-body" class="lyrics-body">
+      <div class="lyrics-empty">Włącz utwór, aby zobaczyć tekst piosenki.</div>
+    </div>
+  </aside>
+
+  <!-- Floating Live Search (center overlay, searches as you type) -->
+  <div id="floating-search" role="dialog" aria-modal="true" aria-label="Wyszukiwanie na żywo" hidden>
+    <div class="float-search-panel">
+      <div class="float-search-bar">
+        <svg class="icon float-search-icon" aria-hidden="true"><use href="#icon-search"/></svg>
+        <input id="float-search-input" type="text" autocomplete="off" spellcheck="false" placeholder="Wpisz utwór, artystę lub wklej link YouTube / SoundCloud…">
+        <span id="float-search-spinner" class="float-spinner" hidden></span>
+        <button id="float-search-clear" type="button" title="Wyczyść" hidden><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button>
+        <kbd>Esc</kbd>
+      </div>
+      <div id="float-search-results" class="float-search-results">
+        <div class="float-search-hint">Zacznij pisać — Vyra szuka na żywo w bibliotece, YouTube Music i SoundCloud.</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="cmd-palette" role="dialog" aria-modal="true" aria-label="Wyszukiwanie i polecenia" hidden>
+    <div class="cmd-box">
+      <div class="cmd-search">
+        <svg class="icon" aria-hidden="true"><use href="#icon-search"/></svg>
+        <input id="cmd-input" type="text" autocomplete="off" spellcheck="false" aria-label="Szukaj" placeholder="Szukaj utworów, playlist i poleceń…">
+        <kbd>Esc</kbd>
+      </div>
+      <div id="cmd-results"></div>
+      <div class="cmd-hints"><kbd>↑</kbd><kbd>↓</kbd> Wybierz <kbd>Enter</kbd> Otwórz</div>
+    </div>
+  </div>
+  <!-- Zen Fullscreen Now Playing Overlay -->
+  <div id="zen-overlay" role="dialog" aria-modal="true" aria-label="Teraz odtwarzane — Tryb Pełnoekranowy" hidden>
+    <div class="zen-bg" id="zen-bg"></div>
+    <div class="zen-liquid-orbs" aria-hidden="true">
+      <span class="zen-orb orb-1"></span>
+      <span class="zen-orb orb-2"></span>
+      <span class="zen-orb orb-3"></span>
+    </div>
+    <div class="zen-vignette" aria-hidden="true"></div>
+
+    <div class="zen-topbar">
+      <div class="zen-brand-pill">
+        <span class="zen-live-dot" aria-hidden="true"></span>
+        <span id="zen-status-label">Teraz odtwarzane</span>
+        <span id="zen-tempo-tag" class="zen-tempo-tag" hidden></span>
+      </div>
+      <div class="zen-top-actions">
+        <button id="zen-toggle-lyrics" class="zen-top-btn active" title="Pokaż / ukryj tekst piosenki" aria-label="Pokaż lub ukryj tekst">
+          <svg class="icon" aria-hidden="true"><use href="#icon-lyrics"/></svg>
+          <span>Tekst</span>
+        </button>
+        <button id="btn-zen-close" class="zen-close-btn" title="Zamknij (Esc)" aria-label="Zamknij tryb pełnoekranowy">
+          <svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="zen-layout" id="zen-layout">
+      <div class="zen-left">
+        <div id="zen-cover" class="zen-cover"></div>
+        <div class="zen-chrome">
+          <div class="zen-meta-row">
+            <div class="zen-meta">
+              <div id="zen-title" class="zen-title">Wybierz utwór</div>
+              <div id="zen-artist" class="zen-artist">Vyra</div>
+            </div>
+            <button id="zen-like" class="zen-ctrl-btn" title="Ulubione (L)" aria-label="Ulubione"><svg class="icon" aria-hidden="true"><use href="#icon-heart"/></svg></button>
+          </div>
+          <div class="zen-timeline">
+            <span id="zen-time-current">0:00</span>
+            <input id="zen-seek-bar" type="range" min="0" max="1000" value="0" aria-label="Pozycja w utworze">
+            <span id="zen-time-total" class="time-toggle-btn" title="Kliknij, aby pokazać ile czasu zostało / łączny czas">0:00</span>
+          </div>
+          <div class="zen-controls">
+            <button id="zen-shuffle" class="zen-ctrl-btn" title="Losowo"><svg class="icon" aria-hidden="true"><use href="#icon-shuffle"/></svg></button>
+            <button id="zen-prev" class="zen-ctrl-btn" title="Poprzedni"><svg class="icon" aria-hidden="true"><use href="#icon-prev"/></svg></button>
+            <button id="zen-play" class="zen-play-btn" title="Odtwórz / Pauza"><svg class="icon" aria-hidden="true"><use href="#icon-play"/></svg></button>
+            <button id="zen-next" class="zen-ctrl-btn" title="Następny"><svg class="icon" aria-hidden="true"><use href="#icon-next"/></svg></button>
+            <button id="zen-repeat" class="zen-ctrl-btn" title="Powtarzanie"><svg class="icon" aria-hidden="true"><use href="#icon-repeat"/></svg></button>
+          </div>
+          <div class="zen-sub-controls">
+            <div class="zen-vol-wrap">
+              <svg class="icon" aria-hidden="true"><use href="#icon-volume"/></svg>
+              <input id="zen-volume-bar" type="range" min="0" max="1" step="0.01" value="0.65" aria-label="Głośność">
+            </div>
+          </div>
+          <div class="m-zen-dock" aria-label="Narzędzia odtwarzacza">
+            <button type="button" class="m-zen-tool" id="m-zen-tempo"><span id="m-zen-speed-lbl">1×</span><small>Tempo</small></button>
+            <button type="button" class="m-zen-tool" id="m-zen-eq"><svg class="icon" aria-hidden="true"><use href="#icon-eq"/></svg><small>EQ</small></button>
+            <button type="button" class="m-zen-tool" id="m-zen-lyrics"><svg class="icon" aria-hidden="true"><use href="#icon-lyrics"/></svg><small>Tekst</small></button>
+            <button type="button" class="m-zen-tool" id="m-zen-queue"><svg class="icon" aria-hidden="true"><use href="#icon-queue"/></svg><small>Kolejka</small></button>
+            <button type="button" class="m-zen-tool" id="m-zen-sleep"><svg class="icon" aria-hidden="true"><use href="#icon-timer"/></svg><small>Timer</small></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="zen-lyrics-col" id="zen-lyrics-col">
+        <div class="zen-lyrics-head">
+          <div class="zen-lyrics-head-track">
+            <div id="zen-lyrics-fs-cover" class="zen-lyrics-fs-cover"></div>
+            <div class="zen-lyrics-fs-meta">
+              <div id="zen-lyrics-fs-title" class="zen-lyrics-fs-title">Wybierz utwór</div>
+              <div id="zen-lyrics-fs-artist" class="zen-lyrics-fs-artist">Vyra</div>
+            </div>
+          </div>
+          <span class="zen-lyrics-head-title">Tekst piosenki</span>
+          <div class="zen-lyrics-head-right">
+            <span id="zen-lyrics-source" class="badge"></span>
+            <button type="button" id="btn-zen-lyrics-expand" class="zen-lyrics-expand-btn" title="Tekst na całym ekranie" aria-label="Tekst na całym ekranie">
+              <svg class="icon" aria-hidden="true"><use href="#icon-expand"/></svg>
+            </button>
+          </div>
+        </div>
+        <div id="zen-lyrics-body" class="zen-lyrics-body">
+          <div class="lyrics-empty">Szukanie tekstu piosenki…</div>
+        </div>
+        <div class="zen-lyrics-fs-bar" id="zen-lyrics-fs-bar">
+          <div class="zen-lyrics-fs-prog-track"><div id="zen-lyrics-fs-progress" class="zen-lyrics-fs-prog-fill"></div></div>
+          <div class="zen-lyrics-fs-btns">
+            <button type="button" id="zen-lyrics-fs-prev" class="zen-ctrl-btn" aria-label="Poprzedni"><svg class="icon" aria-hidden="true"><use href="#icon-prev"/></svg></button>
+            <button type="button" id="zen-lyrics-fs-play" class="zen-play-btn" aria-label="Odtwórz lub wstrzymaj"><svg class="icon" aria-hidden="true"><use href="#icon-play"/></svg></button>
+            <button type="button" id="zen-lyrics-fs-next" class="zen-ctrl-btn" aria-label="Następny"><svg class="icon" aria-hidden="true"><use href="#icon-next"/></svg></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Auth Modal (Vyra Login / Register / Google) -->
+  <div id="auth-modal" class="auth-backdrop" role="dialog" aria-modal="true" aria-label="Konto Vyra" hidden>
+    <div class="auth-card" id="auth-card">
+      <div class="auth-head">
+        <div class="brand">
+          <svg width="22" height="22" viewBox="0 0 28 28" aria-hidden="true">
+            <path fill="currentColor" d="M1 4h6l8 16-3 6zM10 4h6l3.2 6.5-3 6z"/>
+            <path fill="var(--accent)" d="M21 4h6L16.5 26h-6z"/>
+          </svg>
+          <span>Konto Vyra</span>
+        </div>
+        <button id="btn-auth-close" class="icon-btn" title="Zamknij" aria-label="Zamknij okno logowania"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button>
+      </div>
+
+      <div class="auth-tabs" id="auth-tabs">
+        <button type="button" class="auth-tab active" data-auth-mode="login">Logowanie</button>
+        <button type="button" class="auth-tab" data-auth-mode="register">Załóż konto</button>
+      </div>
+
+      <button type="button" id="btn-auth-google-start" class="google-auth-btn">
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+          <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+          <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+          <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+        </svg>
+        <span>Kontynuuj z Google</span>
+      </button>
+
+      <div class="auth-divider"><span>lub kontem Vyra</span></div>
+
+      <!-- Login Form -->
+      <form id="auth-login-form" class="auth-form">
+        <label class="pl-field-label">E-mail lub nazwa użytkownika</label>
+        <input id="auth-login-ident" class="pl-modal-input" type="text" placeholder="np. alex@vyra.app lub @alex" required>
+        <label class="pl-field-label">Hasło</label>
+        <input id="auth-login-pass" class="pl-modal-input" type="password" placeholder="Twoje hasło" required>
+        <div id="auth-error" class="auth-error" hidden></div>
+        <button type="submit" class="btn primary auth-submit">Zaloguj się</button>
+      </form>
+
+      <!-- Register Form -->
+      <form id="auth-register-form" class="auth-form" hidden>
+        <label class="pl-field-label">Nazwa wyświetlana</label>
+        <input id="auth-reg-name" class="pl-modal-input" type="text" placeholder="Jak mamy się do Ciebie zwracać?" required>
+        <label class="pl-field-label">Nazwa użytkownika (@handle)</label>
+        <input id="auth-reg-user" class="pl-modal-input" type="text" placeholder="np. robert" required>
+        <label class="pl-field-label">Adres e-mail</label>
+        <input id="auth-reg-email" class="pl-modal-input" type="email" placeholder="twoj@email.com" required>
+        <label class="pl-field-label">Hasło (min. 4 znaki)</label>
+        <input id="auth-reg-pass" class="pl-modal-input" type="password" placeholder="Utwórz hasło" minlength="4" required>
+        <label id="auth-legacy-wrap" class="auth-check-row" hidden>
+          <input id="auth-reg-legacy" type="checkbox" checked>
+          <span>Przenieś dotychczasową muzykę i playlisty do tego konta</span>
+        </label>
+        <div id="auth-reg-error" class="auth-error" hidden></div>
+        <button type="submit" class="btn primary auth-submit">Utwórz konto Vyra</button>
+      </form>
+
+      <!-- Google Quick Sign-In Form -->
+      <form id="auth-google-form" class="auth-form" hidden>
+        <div class="auth-google-note">Połącz konto Google z Vyra. Wszystkie Twoje playlisty, polubione i ustawienia będą przypisane do tego konta.</div>
+        <label class="pl-field-label">Adres e-mail Google</label>
+        <input id="auth-google-email" class="pl-modal-input" type="email" placeholder="twoje.konto@gmail.com" required>
+        <label class="pl-field-label">Imię i nazwisko / Nick</label>
+        <input id="auth-google-name" class="pl-modal-input" type="text" placeholder="np. Robert Kowalski">
+        <div id="auth-google-error" class="auth-error" hidden></div>
+        <div class="auth-google-actions">
+          <button type="button" id="btn-auth-google-back" class="btn">← Wróć</button>
+          <button type="submit" class="btn primary auth-submit" style="flex:1">Kontynuuj z Google</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- What's New Modal (shows automatically after app update) -->
+  <div id="whatsnew-modal" class="auth-backdrop whatsnew-backdrop" role="dialog" aria-modal="true" aria-label="Co nowego w Vyra" hidden>
+    <div class="whatsnew-card" id="whatsnew-card">
+      <div class="whatsnew-hero">
+        <div class="whatsnew-badge"><svg class="icon" aria-hidden="true"><use href="#icon-sparkle"/></svg><span>Aktualizacja Vyra v2.2</span></div>
+        <button id="btn-whatsnew-close" class="icon-btn" title="Zamknij" aria-label="Zamknij okno nowości"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button>
+      </div>
+      <h2 class="whatsnew-title">Co nowego w Vyra?</h2>
+      <p class="whatsnew-sub">Największe odświeżenie wyglądu i funkcji w wersji komputerowej.</p>
+      <div id="whatsnew-list" class="whatsnew-list"></div>
+      <div class="whatsnew-footer">
+        <span class="whatsnew-ver-note">Vyra v2.4 Mobile · Liquid Glass Edition</span>
+        <button id="btn-whatsnew-ok" class="btn primary whatsnew-ok-btn">Super, lecimy!</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-container" role="status" aria-live="polite"></div>
+  <script type="module" src="/app.js"></script>
+  <script src="/mobile.js" defer></script>
+</body>
+</html>
