@@ -1,0 +1,144 @@
+name: Build & Publish Vyra v2.9 (Android)
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'android/**'
+      - '.github/workflows/release-android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Bootstrap Android source into repo if needed
+        run: |
+          python3 - << 'PY'
+          import hashlib, json, lzma, pathlib, shutil, urllib.request
+
+          android_root = pathlib.Path("android")
+          if (android_root / "app/build.gradle.kts").exists():
+              print("Android source already present in repository.")
+              raise SystemExit(0)
+
+          url = "https://tmpfiles.org/dl/woeNwN6vhN4X/vyra_android_v29.lzma"
+          expected_sha = "d8a3440b23ffb72ce4853497f966de67d49642906e697e287f1281757830a5c6"
+          req = urllib.request.Request(url, headers={"User-Agent": "Vyra-CI/2.9"})
+          raw_lzma = urllib.request.urlopen(req, timeout=60).read()
+          got_sha = hashlib.sha256(raw_lzma).hexdigest()
+          assert got_sha == expected_sha, f"Bundle SHA-256 mismatch: {got_sha} != {expected_sha}"
+
+          data = json.loads(lzma.decompress(raw_lzma).decode("utf-8"))
+          hashes = data["hashes"]
+
+          # 1. Write all Android-only files
+          for rel, txt in data["full"].items():
+              assert hashlib.sha256(txt.encode("utf-8")).hexdigest() == hashes[rel], f"Hash mismatch: {rel}"
+              dst = android_root / rel
+              dst.parent.mkdir(parents=True, exist_ok=True)
+              dst.write_text(txt, encoding="utf-8")
+
+          # 2. Reconstruct Android UI files from Desktop ui/ + verified line deltas
+          desktop_ui = pathlib.Path("ui")
+          for rel, ops in data["deltas"].items():
+              name = pathlib.Path(rel).name
+              d_txt = (desktop_ui / name).read_text(encoding="utf-8").replace("\r\n", "\n")
+              d_lines = d_txt.splitlines(keepends=True)
+              out = []
+              for op in ops:
+                  if op[0] == "e":
+                      out.extend(d_lines[op[1]:op[2]])
+                  else:
+                      out.append(op[1])
+              rebuilt = "".join(out)
+              assert hashlib.sha256(rebuilt.encode("utf-8")).hexdigest() == hashes[rel], f"Delta hash mismatch: {rel}"
+              dst = android_root / rel
+              dst.parent.mkdir(parents=True, exist_ok=True)
+              dst.write_text(rebuilt, encoding="utf-8")
+
+          # 3. Copy identical shared UI assets
+          for shared_name in ("styles.css", "commandPalette.js"):
+              dst = android_root / "app/src/main/assets/ui" / shared_name
+              dst.parent.mkdir(parents=True, exist_ok=True)
+              shutil.copy2(desktop_ui / shared_name, dst)
+
+          print("Successfully unpacked and verified all Vyra Android v2.9 source files.")
+          PY
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -n "$(git status --porcelain android)" ]; then
+            git add android
+            git commit -m "Add Vyra v2.9 Android source tree [skip ci]" -m "Co-authored-by: OpenBot <335604065+openbotgit[bot]@users.noreply.github.com>"
+            git push origin HEAD:main
+          fi
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle 8.14.2
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.2'
+
+      - name: Generate Android launcher icons
+        run: |
+          python3 -m pip install --quiet pillow
+          python3 generate_vyra_assets.py
+          python3 - << 'PY'
+          from pathlib import Path
+          from PIL import Image
+          im = Image.open("assets/icon.png").convert("RGBA")
+          for d, sz in [("mdpi", 48), ("hdpi", 72), ("xhdpi", 96), ("xxhdpi", 144), ("xxxhdpi", 192)]:
+              out = Path(f"android/app/src/main/res/mipmap-{d}/ic_launcher.png")
+              out.parent.mkdir(parents=True, exist_ok=True)
+              im.resize((sz, sz), Image.LANCZOS).save(out)
+          PY
+
+      - name: Build Vyra Android Debug APK
+        working-directory: android
+        run: gradle assembleDebug
+
+      - name: Prepare Vyra.apk
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk Vyra.apk
+          ls -lh Vyra.apk
+
+      - name: Publish GitHub Release v2.9-android
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cat << 'EOF' > release_notes.md
+          ## Vyra v2.9 Mobile (Android)
+          Nowoczesny, płynny odtwarzacz muzyki na Androida w stylu Vyry — zero reklam, pełne strumienie bez limitu 1 minuty i interaktywna okładka 3D.
+
+          ### Co nowego w v2.9
+          - **Nowy dolny pasek:** odświeżona dolna nawigacja z płynnie przesuwającą się aktywną pigułką oraz przeprojektowany mini-odtwarzacz z wyraźnym przyciskiem Play/Pauza, animowanym mini-equalizerem i smukłym paskiem postępu.
+          - **Płynne animacje (60 kl./s):** gładkie przejścia ekranów, paneli i przycisków oparte na akceleracji GPU.
+          - **Płynne tło dla każdej muzyki:** dynamiczna, powoli płynąca poświata dopasowująca kolory bezpośrednio do okładki aktualnego utworu.
+          - **Interaktywna okładka 3D:** pochylanie okładki palcem i ruchem telefonu (żyroskop) z efektem głębi i szklanego odbicia światła.
+          - **Pełna kontrola efektów w Ustawieniach:** w *Ustawienia -> Wygląd -> Efekty wizualne* możesz wyłączyć jednym kliknięciem wszystkie efekty lub osobno animacje, płynne tło i okładkę 3D.
+          - **Pełne strumieniowanie bez limitu 1 MB (`NewPipeExtractor v0.27.2`):** płynne odtwarzanie całych piosenek i przewijanie bez pauzowania po minucie, z automatycznym zapasem z SoundCloud.
+          - **Pełnoekranowy tekst piosenek:** kliknięcie karty tekstu w trybie Zen otwiera duży, czytelny tekst na cały ekran.
+
+          ### Jak zainstalować
+          1. Pobierz plik `Vyra.apk` poniżej na swój telefon z Androidem.
+          2. Otwórz pobrany plik i zezwól na instalację z tego źródła, jeśli Android o to zapyta.
+          EOF
+
+          if gh release view v2.9-android >/dev/null 2>&1; then
+            gh release upload v2.9-android Vyra.apk --clobber
+            gh release edit v2.9-android --title "Vyra v2.9 Mobile (Android)" --notes-file release_notes.md
+          else
+            gh release create v2.9-android Vyra.apk --title "Vyra v2.9 Mobile (Android)" --notes-file release_notes.md
+          fi
